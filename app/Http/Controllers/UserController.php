@@ -430,8 +430,10 @@ public function jobdetails($slug)
 
         try {
             // Vérifier si l'utilisateur a déjà un abonnement actif
+            // « Annulé » non échu = accès maintenu jusqu'au terme :
+            // pas de second abonnement en parallèle.
             $existing = UserAbonnement::where('user_id', $user->id)
-                ->whereIn('status', ['Actif', 'En attente'])
+                ->whereIn('status', ['Actif', 'En attente', 'Annulé'])
                 ->whereDate('date_fin', '>=', now())
                 ->first();
 
@@ -475,13 +477,24 @@ public function jobdetails($slug)
             ->latest('date_fin')
             ->firstOrFail();
 
+        // Annulation en libre-service : le renouvellement cesse, mais
+        // l'accès déjà payé est maintenu jusqu'à date_fin (FAQ) — on
+        // n'écrase donc pas date_fin pour un abonnement actif. Un
+        // abonnement « En attente » (jamais activé/payé) se clôt
+        // immédiatement. Aucun remboursement automatique.
+        $wasActive = $subscription->status === 'Actif';
         $subscription->forceFill([
             'status' => 'Annulé',
-            'date_fin' => now(),
+            'date_fin' => $wasActive ? $subscription->date_fin : now(),
         ])->save();
 
+        $message = $wasActive
+            ? 'Votre abonnement est annulé : il ne sera pas renouvelé et aucun remboursement automatique n’est émis. Votre accès reste actif jusqu’au '
+                .$subscription->date_fin->translatedFormat('d M Y').'.'
+            : 'Votre demande d’abonnement a été annulée. Aucun remboursement automatique n’est émis.';
+
         return redirect()->route('user.abonnement')
-            ->with('success', 'Votre abonnement a été annulé.');
+            ->with('success', $message);
     }
 
     

@@ -53,6 +53,16 @@ class RegisteredUserController extends Controller
             'telephone' => ['required', 'string', 'max:20'],
             'adresse' => ['required', 'string', 'max:255'],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'age_attestation' => ['required', 'accepted'],
+            // Acceptation des conditions validée côté serveur (pas
+            // seulement la case HTML) et horodatée ci-dessous.
+            'terms' => ['accepted'],
+            // Consentement infolettre facultatif et distinct (LCAP).
+            'newsletter' => ['nullable', 'boolean'],
+        ], [
+            'age_attestation.required' => 'Vous devez confirmer avoir au moins 14 ans pour créer un compte.',
+            'age_attestation.accepted' => 'Vous devez confirmer avoir au moins 14 ans pour créer un compte.',
+            'terms.accepted' => 'Vous devez accepter les conditions d’utilisation et la politique de confidentialité pour créer un compte.',
         ]);
 
         // G1 : unicité courriel/téléphone vérifiée sans révéler lequel
@@ -68,7 +78,16 @@ class RegisteredUserController extends Controller
             'password' => Hash::make($request->password),
         ]);
         // Champs protégés (hors $fillable) posés par le code de confiance.
-        $user->forceFill(['email_verified_at' => null, 'is_active' => false])->save();
+        // Consentements : conditions horodatées avec leur version ;
+        // infolettre seulement si la case distincte était cochée.
+        $user->forceFill([
+            'email_verified_at' => null,
+            'is_active' => false,
+            'age_attested_at' => now(),
+            'terms_accepted_at' => now(),
+            'terms_version' => config('consentements.terms_version'),
+            'newsletter_consent_at' => $request->boolean('newsletter') ? now() : null,
+        ])->save();
 
         $candidateRole = Role::where('name', 'candidat')->first();
         if ($candidateRole) {
@@ -225,6 +244,15 @@ public function entrepreisestore(Request $request)
         'website' => 'nullable|url|max:255',
         'logo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
         'neq' => 'required|string|max:255',
+        'age_attestation' => ['required', 'accepted'],
+        // Acceptation des conditions validée côté serveur et horodatée.
+        'terms' => ['accepted'],
+        // Consentement infolettre facultatif et distinct (LCAP).
+        'newsletter' => ['nullable', 'boolean'],
+    ], [
+        'age_attestation.required' => 'Vous devez confirmer avoir au moins 14 ans pour créer un compte.',
+        'age_attestation.accepted' => 'Vous devez confirmer avoir au moins 14 ans pour créer un compte.',
+        'terms.accepted' => 'Vous devez accepter les conditions d’utilisation et la politique de confidentialité pour créer un compte.',
     ]);
 
     // G1 : doublon de courriel signalé par un message générique.
@@ -250,6 +278,10 @@ public function entrepreisestore(Request $request)
         'is_active' => false,
         'status' => 'email_verification_pending',
         'email_verified_at' => null,
+        'age_attested_at' => now(),
+        'terms_accepted_at' => now(),
+        'terms_version' => config('consentements.terms_version'),
+        'newsletter_consent_at' => $request->boolean('newsletter') ? now() : null,
     ])->save();
 
     $role = Role::where('name', 'entreprise')->first();

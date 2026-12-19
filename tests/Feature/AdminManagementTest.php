@@ -355,7 +355,8 @@ class AdminManagementTest extends TestCase
                 'message' => "L'utilisateur Julie Bernard a été supprimé avec succès.",
             ]);
 
-        $this->assertSoftDeleted('users', [
+        // Suppression exhaustive et définitive (lot 1) : plus de soft-delete.
+        $this->assertDatabaseMissing('users', [
             'id' => $candidate->id,
         ]);
     }

@@ -88,7 +88,7 @@ class StripePaymentTest extends TestCase
         $user = $this->createCandidate([], false);
         $subscription = $this->pendingSubscription($user);
 
-        $response = $this->actingAs($user)->postJson(route('paiement.checkout', $subscription));
+        $response = $this->actingAs($user)->postJson(route('paiement.checkout', $subscription), ['acceptation_conditions' => 1]);
 
         $response->assertOk()
             ->assertJsonPath('success', true)
@@ -107,7 +107,7 @@ class StripePaymentTest extends TestCase
         $subscription = $this->pendingSubscription($user);
 
         $this->actingAs($user)
-            ->post(route('paiement.checkout', $subscription))
+            ->post(route('paiement.checkout', $subscription), ['acceptation_conditions' => 1])
             ->assertRedirect('https://checkout.stripe.test/pay/cs_test_123');
     }
 
@@ -118,7 +118,7 @@ class StripePaymentTest extends TestCase
         $subscription = $this->pendingSubscription($owner);
 
         $this->actingAs($intruder)
-            ->postJson(route('paiement.checkout', $subscription))
+            ->postJson(route('paiement.checkout', $subscription), ['acceptation_conditions' => 1])
             ->assertForbidden();
 
         $this->assertSame(0, $this->gateway->checkoutCalls);
@@ -131,7 +131,7 @@ class StripePaymentTest extends TestCase
         $subscription->forceFill(['status' => 'Actif'])->save();
 
         $this->actingAs($user)
-            ->postJson(route('paiement.checkout', $subscription))
+            ->postJson(route('paiement.checkout', $subscription), ['acceptation_conditions' => 1])
             ->assertStatus(422)
             ->assertJsonPath('success', false);
 
@@ -146,7 +146,7 @@ class StripePaymentTest extends TestCase
         $subscription = $this->pendingSubscription($user);
 
         $this->actingAs($user)
-            ->postJson(route('paiement.checkout', $subscription))
+            ->postJson(route('paiement.checkout', $subscription), ['acceptation_conditions' => 1])
             ->assertStatus(503)
             ->assertJsonPath('success', false);
 

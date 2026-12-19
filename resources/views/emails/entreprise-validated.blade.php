@@ -223,7 +223,7 @@
             <div class="benefits">
                 <h3>{{ __('🎯 Vous pouvez désormais :') }}</h3>
                 <ul>
-                    <li><strong>{{ __("Publier des offres d'emploi") }}</strong> {{ __('et atteindre des milliers de candidats qualifiés') }}</li>
+                    <li><strong>{{ __("Publier des offres d'emploi") }}</strong> {{ __('et recevoir des candidatures des candidats inscrits sur la plateforme') }}</li>
                     <li><strong>{{ __('Gérer vos annonces') }}</strong> {{ __('depuis votre tableau de bord entreprise') }}</li>
                     <li><strong>{{ __('Consulter les candidatures') }}</strong> {{ __('et entrer en contact avec les talents') }}</li>
                     <li><strong>{{ __('Mettre à jour votre profil') }}</strong> {{ __('et présenter votre entreprise') }}</li>
@@ -233,7 +233,7 @@
 
             <!-- Bouton d'action principal -->
             <div style="text-align: center;">
-                <a href="https://matchjuste.ca/login" class="button">{{ __('Se connecter maintenant') }}</a>
+                <a href="{{ rtrim((string) config('app.url'), '/') }}/login" class="button">{{ __('Se connecter maintenant') }}</a>
             </div>
 
           
@@ -258,9 +258,8 @@
 
         <!-- Pied de page -->
         <div class="footer">
-            <p style="margin: 0 0 5px 0;"><strong>MatchJuste</strong></p>
             <p style="margin: 0 0 15px 0; color: #059669; font-weight: 500;">{{ __('La plateforme de recrutement de proximité') }}</p>
-            <p style="margin: 0;">&copy; {{ date('Y') }} MatchJuste. {{ __('Tous droits réservés.') }}</p>
+            @include('emails.partials.footer')
             <p style="margin: 5px 0 0 0; font-size: 12px; color: #9ca3af;">
                 {{ __('Cet email a été envoyé automatiquement, merci de ne pas y répondre directement.') }}
             </p>

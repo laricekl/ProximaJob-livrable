@@ -55,6 +55,12 @@
           <p class="text-sm text-on-surface-variant mt-1">{{ $isRecruiterPreview ? __("Voici ce que l'employeur voit quand il consulte votre profil candidat.") : __('Ces informations enrichissent vos candidatures et aident les employeurs à comprendre votre profil.') }}</p>
         </div>
         <div class="flex items-center gap-3">
+          @unless ($isRecruiterPreview)
+            <a href="{{ route('user.consentements') }}" class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-secondary-container border border-secondary-container/30 rounded-full hover:bg-secondary-container/5 transition-colors">
+              <span class="material-symbols-outlined text-lg">tune</span>
+              <span class="hidden sm:inline">{{ __('Mes consentements') }}</span>
+            </a>
+          @endunless
           <a href="{{ $isRecruiterPreview ? route('user.profil-public') : route('user.profil-public', ['preview' => 'employeur']) }}" class="flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-secondary-container border border-secondary-container/30 rounded-full hover:bg-secondary-container/5 transition-colors">
             <span class="material-symbols-outlined text-lg">{{ $isRecruiterPreview ? 'edit' : 'visibility' }}</span>
             <span class="hidden sm:inline">{{ $isRecruiterPreview ? __('Retour édition') : __('Prévisualiser comme employeur') }}</span>

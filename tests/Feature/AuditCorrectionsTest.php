@@ -81,6 +81,9 @@ class AuditCorrectionsTest extends TestCase
             'email' => 'marketing-audit@example.com',
             'email_verified_at' => now(),
             'status' => 'Actif',
+            // Consentement exprès infolettre (LCAP) : sans lui, la
+            // campagne ne part vers personne.
+            'newsletter_consent_at' => now(),
         ]);
         $marketing->syncRoles(['Marketing']);
 

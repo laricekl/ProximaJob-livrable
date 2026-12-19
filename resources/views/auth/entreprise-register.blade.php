@@ -116,11 +116,26 @@
             </div>
           </div>
 
+          <div class="flex items-start gap-3 p-4 bg-surface-container-low/50 rounded-xl">
+            <input type="checkbox" id="age_attestation" name="age_attestation" value="1" required class="mt-0.5 rounded border-outline-variant/50 text-secondary-container focus:ring-secondary-container/30" />
+            <label for="age_attestation" class="text-xs text-on-surface-variant leading-relaxed">
+              {{ __('Je confirme avoir au moins 14 ans') }}
+            </label>
+          </div>
+
           <!-- Conditions -->
           <div class="flex items-start gap-3 p-4 bg-surface-container-low/50 rounded-xl">
-            <input type="checkbox" id="terms" name="terms" required class="mt-0.5 rounded border-outline-variant/50 text-secondary-container focus:ring-secondary-container/30" />
+            <input type="checkbox" id="terms" name="terms" value="1" required class="mt-0.5 rounded border-outline-variant/50 text-secondary-container focus:ring-secondary-container/30" />
             <label for="terms" class="text-xs text-on-surface-variant leading-relaxed">
               {{ __('J\'accepte les') }} <a href="{{ route('terms') }}" class="text-secondary-container font-semibold hover:underline">{{ __('Conditions d\'utilisation') }}</a> {{ __('et la') }} <a href="{{ route('policy') }}" class="text-secondary-container font-semibold hover:underline">{{ __('politique de confidentialité') }}</a>
+            </label>
+          </div>
+
+          <!-- Newsletter : consentement facultatif et distinct (LCAP) -->
+          <div class="flex items-start gap-3 p-4 bg-surface-container-low/50 rounded-xl">
+            <input type="checkbox" id="newsletter" name="newsletter" value="1" class="mt-0.5 rounded border-outline-variant/50 text-secondary-container focus:ring-secondary-container/30" />
+            <label for="newsletter" class="text-xs text-on-surface-variant leading-relaxed">
+              {{ __('Je souhaite recevoir les actualités et offres par e-mail') }}
             </label>
           </div>
 

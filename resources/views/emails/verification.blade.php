@@ -117,7 +117,7 @@
             </p>
         </div>
         <div class="footer">
-            <p>&copy; {{ date('Y') }} MatchJuste. {{ __('Tous droits réservés.') }}</p>
+            @include('emails.partials.footer')
             <p>{{ __('Cet email a été envoyé automatiquement, merci de ne pas y répondre.') }}</p>
         </div>
     </div>

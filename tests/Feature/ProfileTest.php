@@ -77,7 +77,8 @@ class ProfileTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertGuest();
-        $this->assertSoftDeleted('users', [
+        // Suppression exhaustive et définitive : aucune ligne ne survit.
+        $this->assertDatabaseMissing('users', [
             'id' => $user->id,
         ]);
     }

@@ -66,3 +66,11 @@ Schedule::call(function () {
         'date' => now()->toDateString()
     ]);
 })->weekly()->mondays()->at('09:00')->description('Rapport hebdomadaire de matching');
+
+// PURGE DE CONSERVATION MENSUELLE (notifications > 12 mois, jetons et
+// sessions expirés ; comptes inactifs en rapport seulement, jamais
+// supprimés automatiquement — voir App\Console\Commands\PurgerDonnees).
+Schedule::command('donnees:purger')
+    ->monthlyOn(1, '03:00')
+    ->withoutOverlapping()
+    ->description('Purge de conservation des données - mensuelle');

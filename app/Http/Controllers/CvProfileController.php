@@ -593,12 +593,17 @@ public function update(Request $request, $id)
             ], 422);
         }
 
-        // Analyser avec Gemini (avec fallback regex si Gemini indisponible)
+        // Analyse IA seulement avec le consentement distinct ; sinon
+        // extraction locale par regex (voir analyzeCvWithGemini).
+        $aiConsented = ! empty($user->ai_processing_consent_at);
         $fields = $this->analyzeCvWithGemini($cvText, $user);
 
         return response()->json([
             'success' => true,
-            'message' => 'CV analysé avec succès. Les champs ont été pré-remplis.',
+            'message' => $aiConsented
+                ? 'CV analysé avec succès. Les champs ont été pré-remplis.'
+                : 'CV analysé localement (sans envoi à un fournisseur d’IA, faute de consentement). Les champs détectés ont été pré-remplis ; activez le traitement par IA dans vos consentements pour une analyse complète.',
+            'ai_consented' => $aiConsented,
             'fields' => $fields,
         ]);
     }
@@ -729,6 +734,18 @@ public function update(Request $request, $id)
      */
     private function analyzeCvWithGemini(string $cvText, $user): array
     {
+        // Consentement IA distinct requis avant tout envoi du CV à un
+        // fournisseur (DeepSeek/Gemini, hors Québec possible). Sans lui :
+        // extraction locale par regex seulement, aucun appel fournisseur.
+        if (empty($user->ai_processing_consent_at)) {
+            \Log::info('CV analysis: no AI consent, using regex fallback', [
+                'user_id' => $user->id,
+                'cv_length' => strlen($cvText),
+            ]);
+
+            return $this->extractFieldsFromText($cvText);
+        }
+
         $prompt = <<<PROMPT
 Tu es un assistant RH expert en analyse de CV. Analyse le CV suivant et extrait les informations dans un format JSON structuré.
 

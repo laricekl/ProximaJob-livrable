@@ -42,6 +42,8 @@ class SecurityLotAuthTest extends TestCase
             'adresse' => '123 rue du Test',
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
+            'age_attestation' => '1',
+            'terms' => '1',
         ], $overrides);
     }
 
@@ -57,6 +59,8 @@ class SecurityLotAuthTest extends TestCase
             'password_confirmation' => 'Password123!',
             'company_name' => 'Studio Horizon',
             'neq' => '1234567890',
+            'age_attestation' => '1',
+            'terms' => '1',
         ], $overrides);
     }
 

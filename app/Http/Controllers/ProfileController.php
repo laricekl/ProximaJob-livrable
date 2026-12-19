@@ -6,6 +6,7 @@ use App\Http\Requests\ProfileUpdateRequest;
 use App\Mail\EmailVerificationMail;
 use App\Models\EmailVerification;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use App\Support\AdminPasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,6 +64,17 @@ class ProfileController extends Controller
             'adresse' => ['nullable', 'string', 'max:500'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        // NEQ en lecture seule après validation de l'entreprise : un
+        // changement exigerait une revalidation, il est donc refusé ici
+        // (seul un administrateur peut le corriger).
+        $nouveauNeq = $validated['neq'] ?? null;
+        $neqNormalise = fn (?string $neq) => preg_replace('/[^A-Z0-9]/', '', Str::upper((string) $neq));
+        if ($entreprise->verified_at && $neqNormalise($nouveauNeq) !== $neqNormalise($entreprise->neq)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'neq' => 'Le NEQ ne peut plus être modifié après la validation de l\'entreprise. Contactez notre assistance pour toute correction.',
+            ]);
+        }
 
         if ($request->hasFile('logo')) {
             if ($entreprise->logo && Storage::disk('public')->exists($entreprise->logo)) {
@@ -141,7 +153,9 @@ class ProfileController extends Controller
 
         Auth::logout();
 
-        $user->delete();
+        // Suppression exhaustive et définitive (données, fichiers,
+        // sessions, jetons, rôles) — pas un simple soft-delete.
+        app(AccountDeletionService::class)->delete($user);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

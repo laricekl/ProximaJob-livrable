@@ -20,6 +20,8 @@ use App\Http\Controllers\CvProfileController;
 use App\Http\Controllers\Auth\ResendVerificationEmailController;
 use App\Http\Controllers\PaiementController;
 use App\Http\Controllers\StripeWebhookController;
+use App\Http\Controllers\ConsentementsController;
+use App\Http\Controllers\NewsletterUnsubscribeController;
 
 /*
 |--------------------------------------------------------------------------
@@ -46,6 +48,7 @@ Route::get('/', [HomeController::class, 'index'])->name("welcome");
 Route::view('/terms', 'terms')->name('terms');
 Route::view('/policy', 'policy')->name('policy');
 Route::view('/cookies', 'cookies')->name('cookies.policy');
+Route::view('/remboursement', 'remboursement')->name('remboursement');
 
 
 // Routes de vérification d'email
@@ -117,6 +120,17 @@ Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'handlePro
     ->name('auth.social.callback');
 
 
+// Désinscription infolettre (LCAP) : lien signé propre au destinataire,
+// public (pas de connexion requise), confirmation puis retrait immédiat.
+Route::get('/newsletter/desinscription/confirmee', [NewsletterUnsubscribeController::class, 'done'])
+    ->name('newsletter.unsubscribe.done');
+Route::get('/newsletter/desinscription/{user}', [NewsletterUnsubscribeController::class, 'show'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('newsletter.unsubscribe');
+Route::post('/newsletter/desinscription/{user}', [NewsletterUnsubscribeController::class, 'unsubscribe'])
+    ->middleware(['signed', 'throttle:10,1'])
+    ->name('newsletter.unsubscribe.confirm');
+
 Route::prefix('user')
     ->middleware(['auth', 'verified' , 'candidate.access', 'user.status' ])
     ->group(function () {
@@ -137,12 +151,15 @@ Route::prefix('user')
     Route::get('/plan-abonnement', [UserController::class, 'planabonnement'])->name('plan.abonnement');
     Route::get('/infos-cv', [UserController::class, 'infoscv'])->name('infos.cv');
     Route::get('/profil-public', [UserController::class, 'publicProfile'])->name('user.profil-public');
+    Route::get('/consentements', [ConsentementsController::class, 'index'])->name('user.consentements');
+    Route::post('/consentements', [ConsentementsController::class, 'update'])->name('user.consentements.update');
     Route::get('/detail-candidature', [UserController::class, 'detailCandidature'])->name('user.detail-candidature');
     Route::get('/preview-cv-ia/{candidature}', [CandidatureController::class, 'previewCVia'])->name('preview.cv-ia'); 
     Route::get('/preview-letter-ia/{candidature}', [CandidatureController::class, 'previewletteria'])->name('preview.letter-ia');
 
 
-    Route::middleware('candidate.premium')->group(function () {
+    // Candidats gratuits : personnalisation CV accessible sans forfait payant (consentement IA requis côté service).
+    Route::group([], function () {
         Route::get('/personnaliser-cv', [CvPersonalizationController::class, 'showForm'])->name('cv.personalization.form');
         Route::post('/generer-cv-personnalise', [CvPersonalizationController::class, 'generateCV'])->middleware('throttle:5,1')->name('cv.personalization.generate');
         Route::get('/previsualiser-cv/{filename}', [CvPersonalizationController::class, 'previewCV'])->name('cv.personalization.preview');
@@ -384,7 +401,10 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     // Export des données personnelles (Loi 25 — audit G6)
-    Route::get('/profile/export-donnees', \App\Http\Controllers\DataExportController::class)->name('profile.export-donnees');
+    // POST + mot de passe + throttle : l'export contient les fichiers privés.
+    Route::post('/profile/export-donnees', \App\Http\Controllers\DataExportController::class)
+        ->middleware('throttle:5,10')
+        ->name('profile.export-donnees');
 });
 
 require __DIR__.'/auth.php';

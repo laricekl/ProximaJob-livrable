@@ -118,12 +118,22 @@
         <div class="card-glow border border-outline-variant/20 rounded-2xl overflow-hidden">
           <div class="px-8 py-5 border-b border-outline-variant/10">
             <h2 class="text-xl font-bold font-serif text-primary">{{ __('Mes données personnelles') }}</h2>
-            <p class="text-sm text-on-surface-variant mt-0.5">{{ __('Téléchargez une copie des données que MatchJuste détient sur vous : compte, profil CV, candidatures, abonnements et notifications (format JSON).') }}</p>
+            <p class="text-sm text-on-surface-variant mt-0.5">{{ __('Téléchargez une copie des données que MatchJuste détient sur vous : compte, profil CV, candidatures, abonnements, notifications et vos fichiers (CV, lettres), dans une archive ZIP. Confirmez votre mot de passe pour lancer le téléchargement.') }}</p>
           </div>
           <div class="p-8">
-            <a href="{{ route('profile.export-donnees') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-primary-container text-white text-sm font-bold rounded-xl hover:bg-primary transition-all">
-              <span class="material-symbols-outlined text-lg">download</span> {{ __('Exporter mes données') }}
-            </a>
+            <form method="POST" action="{{ route('profile.export-donnees') }}" class="flex flex-col gap-4 sm:flex-row sm:items-end">
+              @csrf
+              <div class="flex-1">
+                <label class="block text-sm font-semibold text-primary mb-1.5" for="export_password">{{ __('Mot de passe actuel') }}</label>
+                <input type="password" id="export_password" name="password" class="w-full px-4 py-3 bg-white border border-outline-variant/30 rounded-xl text-sm text-primary focus:border-secondary-container/50 focus:ring-0 transition-all" required />
+                @error('password', 'dataExport')
+                  <p class="text-sm text-secondary-container mt-1">{{ $message }}</p>
+                @enderror
+              </div>
+              <button type="submit" class="inline-flex items-center gap-2 px-6 py-3 bg-primary-container text-white text-sm font-bold rounded-xl hover:bg-primary transition-all">
+                <span class="material-symbols-outlined text-lg">download</span> {{ __('Exporter mes données') }}
+              </button>
+            </form>
           </div>
         </div>
 
@@ -131,7 +141,7 @@
         <div class="card-glow border border-secondary-container/20 rounded-2xl overflow-hidden">
           <div class="px-5 py-5 sm:px-8 border-b border-secondary-container/10">
             <h2 class="text-xl font-bold font-serif text-secondary-container">{{ __('Supprimer le compte') }}</h2>
-            <p class="text-sm text-on-surface-variant mt-0.5">{{ __('Une fois votre compte supprimé, toutes ses ressources et données seront définitivement effacées. Avant de supprimer votre compte, veuillez télécharger toutes les données ou informations que vous souhaitez conserver.') }}</p>
+            <p class="text-sm text-on-surface-variant mt-0.5">{{ __('La suppression est immédiate et définitive : votre compte, votre profil CV, vos candidatures, vos fichiers (CV, lettres), vos notifications et vos abonnements seront effacés sans possibilité de récupération. Un abonnement actif sera annulé sans remboursement automatique. Avant de supprimer votre compte, téléchargez les données que vous souhaitez conserver.') }}</p>
           </div>
           <div class="p-5 sm:p-8">
             <form method="POST" action="{{ route('profile.destroy') }}" class="flex flex-col gap-4 sm:flex-row sm:items-end">

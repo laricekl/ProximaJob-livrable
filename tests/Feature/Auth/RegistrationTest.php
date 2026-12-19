@@ -27,6 +27,8 @@ class RegistrationTest extends TestCase
             'adresse' => '123 rue Test',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'age_attestation' => '1',
+            'terms' => '1',
         ]);
 
         $this->assertGuest();

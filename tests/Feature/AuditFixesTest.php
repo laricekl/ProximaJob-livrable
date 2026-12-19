@@ -36,6 +36,18 @@ class AuditFixesTest extends TestCase
         return $admin->fresh();
     }
 
+
+    /** Lit le JSON contenu dans l'archive ZIP d'export. */
+    private function exportJson($response): string
+    {
+        $zip = new \ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        $json = $zip->getFromName('mes-donnees-matchjuste.json');
+        $zip->close();
+
+        return (string) $json;
+    }
+
     // ------------------------------------------------------------- B1
     public function test_entreprise_can_read_its_own_notifications(): void
     {
@@ -316,7 +328,7 @@ class AuditFixesTest extends TestCase
     }
 
     // ------------------------------------------------------------- G6
-    public function test_candidate_can_export_own_data_as_json(): void
+    public function test_candidate_can_export_own_data_as_zip_with_json(): void
     {
         $candidate = $this->createCandidate(['email' => 'g6-candidat@example.com']);
         $entrepriseUser = $this->createEnterprise(['email' => 'g6-entreprise@example.com']);
@@ -328,13 +340,13 @@ class AuditFixesTest extends TestCase
             'status' => 'en_attente',
         ]));
 
-        $response = $this->actingAs($candidate)->get(route('profile.export-donnees'));
+        $response = $this->actingAs($candidate)->post(route('profile.export-donnees'), ['password' => 'password']);
 
         $response->assertOk();
-        $response->assertHeader('content-type', 'application/json');
+        $response->assertHeader('content-type', 'application/zip');
         $this->assertStringContainsString('attachment', (string) $response->headers->get('content-disposition'));
 
-        $json = $response->getContent();
+        $json = $this->exportJson($response);
         $this->assertStringContainsString('g6-candidat@example.com', $json);
         $this->assertStringContainsString('Offre Export G6', $json);
         $this->assertStringContainsString('"abonnements"', $json);
@@ -355,10 +367,10 @@ class AuditFixesTest extends TestCase
             'status' => 'en_attente',
         ]));
 
-        $response = $this->actingAs($entrepriseUser)->get(route('profile.export-donnees'));
+        $response = $this->actingAs($entrepriseUser)->post(route('profile.export-donnees'), ['password' => 'password']);
 
         $response->assertOk();
-        $json = $response->getContent();
+        $json = $this->exportJson($response);
         $this->assertStringContainsString('Entreprise QA', $json);
         $this->assertStringContainsString('Offre Entreprise G6', $json);
         // Les candidatures reçues contiennent les données d'autrui : exclues.
@@ -367,7 +379,7 @@ class AuditFixesTest extends TestCase
 
     public function test_data_export_requires_authentication(): void
     {
-        $this->get(route('profile.export-donnees'))
+        $this->post(route('profile.export-donnees'), ['password' => 'password'])
             ->assertRedirect(route('login'));
     }
 }
