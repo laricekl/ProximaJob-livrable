@@ -12,6 +12,12 @@ class TestEmail extends Command
 
     public function handle()
     {
+        if (app()->environment('production')) {
+            $this->error('Commande de test interdite en production.');
+
+            return self::FAILURE;
+        }
+
         $email = $this->argument('email') ?: 'admin@matchjuste.ca';
 
         $this->info("Envoi d'un email de test à : {$email}");

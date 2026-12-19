@@ -230,7 +230,7 @@
                 <div class="flex items-center gap-3"><span class="material-symbols-outlined text-outline text-lg">payments</span><span class="text-on-surface-variant">{{ $salaryRange }}</span></div>
                 <div class="flex items-center gap-3"><span class="material-symbols-outlined text-outline text-lg">calendar_today</span><span class="text-on-surface-variant">{{ __('Publiée le') }} {{ $offre?->created_at?->format('d M Y') ?? __('date indisponible') }}</span></div>
               </div>
-              <a href="{{ $offerUrl }}" class="flex items-center justify-center gap-2 w-full mt-4 py-2.5 border border-outline-variant/30 text-sm font-semibold rounded-xl hover:bg-surface-container-low transition-colors">{!! __("Voir l'offre complète") !!} <span class="material-symbols-outlined text-sm">north_east</span></a>
+              <a href="{{ $offerUrl }}" class="flex items-center justify-center gap-2 w-full mt-4 py-2.5 border border-outline-variant/30 text-sm font-semibold rounded-xl hover:bg-surface-container-low transition-colors">{{ __("Voir l'offre complète") }} <span class="material-symbols-outlined text-sm">north_east</span></a>
             </div>
 
             <!-- Skills shared -->

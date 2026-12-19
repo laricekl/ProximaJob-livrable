@@ -102,6 +102,6 @@ class SecuritySetting extends Model
             return true;
         }
 
-        return in_array($ip, $this->admin_ips_list);
+        return in_array($ip, $this->admin_ips_list, true);
     }
 }

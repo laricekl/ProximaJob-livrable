@@ -29,6 +29,9 @@ class ProductionReadinessCommand extends Command
             $this->check('Cookie HTTPS', config('session.secure') === true, 'SESSION_SECURE_COOKIE doit être true.'),
             $this->check('Sessions chiffrées', config('session.encrypt') === true, 'SESSION_ENCRYPT doit être true.'),
             $this->check('Courriel réel', $this->mailIsProductionReady(), 'Configurez un transport courriel réel et une adresse d’expédition valide.'),
+            $this->check('Niveau de log', config('logging.channels.stack.level', config('logging.level')) !== 'debug' && env('LOG_LEVEL', 'warning') !== 'debug', 'LOG_LEVEL ne doit pas valoir debug en production (G15).'),
+            $this->check('Rotation des logs', $this->logRotationEnabled(), 'LOG_STACK doit inclure daily pour la rotation quotidienne (G15).'),
+            $this->check('Proxies de confiance', trim((string) env('TRUSTED_PROXIES', '')) !== '*', 'TRUSTED_PROXIES=* en production rend X-Forwarded-For falsifiable ; listez les IP/CIDR du proxy réel (G14).'),
             $this->check('Stockage public', is_link(public_path('storage')), 'Exécutez php artisan storage:link.'),
             $this->check('Stockage accessible', is_writable(storage_path()) && is_writable(base_path('bootstrap/cache')), 'storage et bootstrap/cache doivent être accessibles en écriture.'),
             $this->check('Configuration cachée', app()->configurationIsCached(), 'Exécutez php artisan config:cache.', warning: true),
@@ -112,6 +115,14 @@ class ProductionReadinessCommand extends Command
         }
 
         return Schema::hasTable('jobs') && Schema::hasTable('failed_jobs');
+    }
+
+    private function logRotationEnabled(): bool
+    {
+        $stack = config('logging.channels.stack.channels', []);
+
+        return in_array('daily', is_array($stack) ? $stack : [], true)
+            || str_contains((string) env('LOG_STACK', ''), 'daily');
     }
 
     private function mailIsProductionReady(): bool

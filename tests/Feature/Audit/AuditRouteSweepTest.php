@@ -69,19 +69,19 @@ class AuditRouteSweepTest extends TestCase
             'slug' => 'offre-audit',
         ]);
 
-        $this->postulation = Postulation::create([
+        $this->postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $this->otherCandidate->id,
             'offre_id' => $this->offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $this->candidate->id,
             'offre_id' => $this->offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->plan = Abonnement::create([
             'nom' => 'Plan Audit',

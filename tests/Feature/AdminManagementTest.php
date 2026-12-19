@@ -122,13 +122,13 @@ class AdminManagementTest extends TestCase
             'actif' => true,
         ]);
 
-        UserAbonnement::create([
+        UserAbonnement::unguarded(fn () => UserAbonnement::create([
             'user_id' => $candidate->id,
             'abonnement_id' => $plan->id,
             'date_debut' => now()->subDays(2),
             'date_fin' => now()->addMonth(),
             'status' => 'Actif',
-        ]);
+        ]));
 
         $this->actingAs($admin)->get(route('admin.dashboard'))
             ->assertOk()

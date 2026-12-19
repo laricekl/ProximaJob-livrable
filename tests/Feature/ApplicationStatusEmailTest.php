@@ -26,12 +26,12 @@ class ApplicationStatusEmailTest extends TestCase
         $enterpriseUser = $this->createEnterprise();
         $offer = $this->createOfferFor($enterpriseUser);
         $candidate = $this->createCandidate();
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'status' => 'en_attente',
             'autopostulation' => false,
-        ]);
+        ]));
 
         $response = $this->actingAs($enterpriseUser)->put(
             route('candidature.updateStatus', $postulation),
@@ -56,12 +56,12 @@ class ApplicationStatusEmailTest extends TestCase
         $enterpriseUser = $this->createEnterprise();
         $offer = $this->createOfferFor($enterpriseUser);
         $candidate = $this->createCandidate();
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'status' => 'en_attente',
             'autopostulation' => true,
-        ]);
+        ]));
 
         $mailable = new ApplicationStatusUpdated($postulation, 'présélectionnée');
         $mailable->build();

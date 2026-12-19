@@ -15,26 +15,20 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
 
+    // Champs posés uniquement par le code de confiance (forceFill) :
+    // status, is_active, email_verified_at, two_factor_*, provider(_id),
+    // password_changed_at, last_login_at — jamais en mass assignment (G12).
     protected $fillable = [
         'name',
         'prenom',
         'email',
         'password',
-        'password_changed_at',
         'telephone',
         'adresse',
         'profile_photo_path',
         'salary_expectation_min',
-        'provider',
-        'provider_id',
         'avatar',
-        'two_factor_secret',
-        'two_factor_recovery_codes',
-        'email_verified_at',
-        'last_login_at',
-        'status',
         'cv',
-        'is_active',
     ];
 
     protected $hidden = [

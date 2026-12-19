@@ -21,11 +21,11 @@ class EnterpriseAccessTest extends TestCase
 
         $user->assignRole('entreprise');
 
-        Entreprise::create([
+        Entreprise::unguarded(fn () => Entreprise::create([
             'user_id' => $user->id,
             'company_name' => 'QA Enterprise',
             'status' => 'approved',
-        ]);
+        ]));
 
         return $user->fresh();
     }
@@ -61,11 +61,11 @@ class EnterpriseAccessTest extends TestCase
 
         $user->assignRole('entreprise');
 
-        Entreprise::create([
+        Entreprise::unguarded(fn () => Entreprise::create([
             'user_id' => $user->id,
             'company_name' => 'Verified Enterprise',
             'status' => 'verified',
-        ]);
+        ]));
 
         $response = $this->actingAs($user)->get('/entreprise');
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
+
 use App\Models\Abonnement;
 use App\Models\AbonnementFonctionnalite;
 use App\Models\Categorie;
@@ -44,9 +46,9 @@ class HomeController extends Controller
             $keywords = explode(' ', $search);
             $query->where(function($q) use ($keywords) {
                 foreach ($keywords as $keyword) {
-                    $q->orWhere('poste', 'LIKE', '%'.$keyword.'%')
+                    $q->orWhere('poste', 'LIKE', LikeSearch::contains($keyword))
                     ->orWhereHas('entreprise', function($q) use ($keyword) {
-                        $q->where('company_name', 'LIKE', '%'.$keyword.'%');
+                        $q->where('company_name', 'LIKE', LikeSearch::contains($keyword));
                     });
                 }
             });

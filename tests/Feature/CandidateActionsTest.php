@@ -151,13 +151,13 @@ class CandidateActionsTest extends TestCase
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor();
 
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'cv' => 'personalized-cvs/cv_test.pdf',
             'autopostulation' => true,
             'status' => 'en_attente',
-        ]);
+        ]));
         $notification = Notification::create([
             'user_id' => $candidate->id,
             'role' => 'candidat',
@@ -196,14 +196,14 @@ class CandidateActionsTest extends TestCase
         Storage::disk('public')->put($cvPath, 'cv-content');
         Storage::disk('public')->put($letterPath, 'letter-content');
 
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'cv' => $cvPath,
             'cover_letter' => $letterPath,
             'autopostulation' => true,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($candidate)
             ->get(route('preview.cv-ia', $postulation))
@@ -439,12 +439,12 @@ class CandidateActionsTest extends TestCase
             'localisation' => 'Quebec',
         ]);
 
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'status' => 'en_attente',
             'autopostulation' => false,
-        ]);
+        ]));
 
         $this->actingAs($candidate)
             ->get(route('user.detail-candidature'))
@@ -465,12 +465,12 @@ class CandidateActionsTest extends TestCase
                 'poste' => "Offre clôturée {$index}",
                 'slug' => "offre-cloturee-{$index}",
             ]);
-            $postulation = Postulation::create([
+            $postulation = Postulation::unguarded(fn () => Postulation::create([
                 'user_id' => $candidate->id,
                 'offre_id' => $offer->id,
                 'status' => $status,
                 'autopostulation' => false,
-            ]);
+            ]));
 
             $response = $this->actingAs($candidate)
                 ->get(route('user.detail-candidature', ['id' => $postulation->id]))
@@ -478,7 +478,8 @@ class CandidateActionsTest extends TestCase
                 ->assertSee('Candidature clôturée')
                 ->assertDontSee('Préparer un autre CV');
 
-            $this->assertSame(1, substr_count($response->getContent(), "Voir l'offre"));
+            // {{ }} échappe l'apostrophe en &#039; dans le HTML rendu.
+            $this->assertSame(1, substr_count($response->getContent(), 'Voir l&#039;offre'));
         }
     }
 

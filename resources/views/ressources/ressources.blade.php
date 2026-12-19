@@ -115,9 +115,18 @@
               </div>
               <h3 class="font-bold text-lg text-primary mb-2">{{ $ressource->titre }}</h3>
               <p class="text-on-surface-variant text-sm leading-relaxed mb-6 flex-grow">{{ $ressource->description }}</p>
-              <a href="{{ $ressource->fichier_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex resource-cta-outline w-full items-center justify-center gap-2 bg-white border font-bold px-6 py-2.5 rounded-xl transition-all text-sm">
-                <span class="material-symbols-outlined text-lg">{{ $meta[0] }}</span> {{ $meta[2] }}
-              </a>
+              {{-- Défense en profondeur : le contrôleur ne renvoie que les
+                   ressources autorisées, mais le lien direct ne doit jamais
+                   être exposé à un utilisateur sans le bon accès. --}}
+              @if (in_array($ressource->access, $allowedAccess ?? ['gratuit'], true))
+                <a href="{{ $ressource->fichier_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex resource-cta-outline w-full items-center justify-center gap-2 bg-white border font-bold px-6 py-2.5 rounded-xl transition-all text-sm">
+                  <span class="material-symbols-outlined text-lg">{{ $meta[0] }}</span> {{ $meta[2] }}
+                </a>
+              @else
+                <span class="inline-flex w-full items-center justify-center gap-2 bg-surface-container border font-bold px-6 py-2.5 rounded-xl text-sm text-on-surface-variant">
+                  <span class="material-symbols-outlined text-lg">lock</span> {{ __('Réservé aux membres') }}
+                </span>
+              @endif
             </div>
           @endforeach
 

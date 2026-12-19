@@ -19,15 +19,11 @@ class Postulation extends Model
         'user_id',
         'offre_id',
         'cv',
-        'autopostulation',
         'lettre_motivation',
         'cover_letter',
-        'status',
-        'match_score',
-        'application_date',
-        'algorithm_version',
-        'match_details',
-        'admin_notes',
+        // status, autopostulation, match_score, application_date,
+        // algorithm_version, match_details, admin_notes : forceFill côté
+        // code de confiance uniquement (G12).
     ];
 
     protected $casts = [

@@ -8,7 +8,9 @@ use App\Support\AdminPasswordPolicy;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -49,6 +51,14 @@ class NewPasswordController extends Controller
                     'password_changed_at' => now(),
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                // G5 : un reset doit tuer toutes les sessions existantes
+                // (une session volée ne survit pas au nouveau mot de
+                // passe). Le parcours est invité : aucune session
+                // courante à préserver.
+                if (Schema::hasTable('sessions')) {
+                    DB::table('sessions')->where('user_id', $user->id)->delete();
+                }
 
                 event(new PasswordReset($user));
             }

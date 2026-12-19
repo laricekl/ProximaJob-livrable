@@ -277,12 +277,12 @@ class SecurityBlockersTest extends TestCase
         $offer = $this->createOfferFor();
 
         \Illuminate\Support\Facades\Storage::disk('private')->put('assets/cvs/test/cv.pdf', '%PDF-1.4 test');
-        $postulation = \App\Models\Postulation::create([
+        $postulation = \App\Models\Postulation::unguarded(fn () => \App\Models\Postulation::create([
             'user_id' => $owner->id,
             'offre_id' => $offer->id,
             'cv' => 'assets/cvs/test/cv.pdf',
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($stranger)
             ->get(route('preview.cv-ia', $postulation->id))

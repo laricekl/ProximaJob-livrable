@@ -61,12 +61,12 @@ class AdminOperationsTest extends TestCase
         $admin = $this->admin();
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor();
-        $application = Postulation::create([
+        $application = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'status' => 'en_attente',
             'autopostulation' => false,
-        ]);
+        ]));
 
         $this->actingAs($admin)->get(route('admin.candidatures.index', ['search' => $candidate->email]))
             ->assertOk()->assertSee($candidate->email)->assertSee($offer->titre);
@@ -82,12 +82,12 @@ class AdminOperationsTest extends TestCase
         $enterpriseUser = $this->createEnterprise([], ['status' => 'email_verification_pending'], false);
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor();
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'status' => 'acceptee',
             'autopostulation' => false,
-        ]);
+        ]));
 
         $this->actingAs($admin)->get(route('admin.entreprises.index', ['status' => 'pending']))
             ->assertOk()

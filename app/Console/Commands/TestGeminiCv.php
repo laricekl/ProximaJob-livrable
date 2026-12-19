@@ -18,6 +18,12 @@ class TestGeminiCv extends Command
 
     public function handle()
     {
+        if (app()->environment('production')) {
+            $this->error('Commande de test interdite en production.');
+
+            return self::FAILURE;
+        }
+
         $candidateId = $this->argument('candidateId');
         $offerId = $this->argument('offerId');
         $stepByStep = $this->option('step-by-step');

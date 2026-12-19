@@ -50,6 +50,7 @@ Route::view('/cookies', 'cookies')->name('cookies.policy');
 
 // Routes de vérification d'email
 Route::get('/verify-email/{token}', [VerifyEmailController::class, 'verify'])
+    ->middleware('throttle:10,1')
     ->name('verification.custom.verify');
 
 Route::get('/resend-verification', [VerifyEmailController::class, 'showResendForm'])
@@ -71,9 +72,6 @@ Route::post('/resend-verification', [VerifyEmailController::class, 'resend'])
 Route::get('/offres', [OffresController::class, 'index'])->name('offres');
 Route::redirect('/offres/detail', '/offres')->name('details.offre');
 Route::redirect('/app-form', '/offres')->name('app_form');
-Route::post('/check-email', [UserController::class, 'checkEmail'])
-    ->middleware('throttle:10,1')
-    ->name('check.email');
 Route::get('/offres/{offre:slug}', [UserController::class, 'jobdetails'])->name('job_infos');
 Route::get('/entreprises', [HomeController::class, 'entreprises'])->name('entreprises.index');
 Route::get('/entreprise/{entreprise}', [HomeController::class, 'entreprise'])
@@ -110,10 +108,12 @@ Route::get('/ressources', [RessourcesController::class, 'index'])->name('ressour
 // Routes OAuth
 Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirectToProvider'])
     ->whereIn('provider', ['google', 'facebook'])
+    ->middleware('throttle:20,1')
     ->name('auth.social.redirect');
     
 Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'handleProviderCallback'])
     ->whereIn('provider', ['google', 'facebook'])
+    ->middleware('throttle:10,1')
     ->name('auth.social.callback');
 
 
@@ -122,7 +122,7 @@ Route::prefix('user')
     ->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('user.home');
         Route::get('/offres/{offre:slug}', [UserController::class, 'jobdetails'])->name('job_details');
-        Route::post('/candidature/store', [CandidatureController::class, 'store'])->name('candidatures.store');
+        Route::post('/candidature/store', [CandidatureController::class, 'store'])->middleware('throttle:10,1')->name('candidatures.store');
         Route::post('/profile/update', [UserController::class, 'update'])->name('user.profile.update'); 
         Route::post('/plan-souscrire', [UserController::class, 'souscrire'])->name('abonnements.souscrire');
         Route::post('/abonnement/annuler', [UserController::class, 'cancelSubscription'])->name('abonnements.cancel');
@@ -144,7 +144,7 @@ Route::prefix('user')
 
     Route::middleware('candidate.premium')->group(function () {
         Route::get('/personnaliser-cv', [CvPersonalizationController::class, 'showForm'])->name('cv.personalization.form');
-        Route::post('/generer-cv-personnalise', [CvPersonalizationController::class, 'generateCV'])->name('cv.personalization.generate');
+        Route::post('/generer-cv-personnalise', [CvPersonalizationController::class, 'generateCV'])->middleware('throttle:5,1')->name('cv.personalization.generate');
         Route::get('/previsualiser-cv/{filename}', [CvPersonalizationController::class, 'previewCV'])->name('cv.personalization.preview');
         Route::get('/afficher-cv/{filename}', [CvPersonalizationController::class, 'inlineCV'])->name('cv.personalization.inline');
         Route::get('/telecharger-cv/{filename}', [CvPersonalizationController::class, 'downloadCV'])->name('cv.personalization.download');
@@ -157,8 +157,8 @@ Route::prefix('user')
     Route::middleware(['auth', 'candidate.access'])->group(function () {
     Route::redirect('/cv/create', '/user/infos-cv')->name('cv.create');
     Route::post('/cv/store', [CvProfileController::class, 'store'])->name('cv.store');
-    Route::post('/cv/upload-source', [CvProfileController::class, 'uploadSourceCv'])->name('cv.upload-source');
-    Route::post('/cv/import-uploaded', [CvProfileController::class, 'importFromUploadedCv'])->name('cv.import-uploaded');
+    Route::post('/cv/upload-source', [CvProfileController::class, 'uploadSourceCv'])->middleware('throttle:10,1')->name('cv.upload-source');
+    Route::post('/cv/import-uploaded', [CvProfileController::class, 'importFromUploadedCv'])->middleware('throttle:5,1')->name('cv.import-uploaded');
     Route::get('/cv/principal/afficher', [CvProfileController::class, 'inlinePrincipalPdf'])->name('cv.principal.inline');
     Route::get('/cv/principal/telecharger', [CvProfileController::class, 'downloadPrincipalPdf'])->name('cv.principal.download');
     Route::post('/cv/principal/design', [CvProfileController::class, 'updatePrincipalDesign'])->name('cv.principal.design');
@@ -189,11 +189,11 @@ Route::prefix("/entreprise") ->middleware(['auth', 'verified', 'entreprise.acces
         ->name('entreprise.connected_candidate_details');
    // Route::get('/historique-candidatures', [UserController::class, 'historique'])->name('user.historique');
    // Route::get('/', [OffresController::class, 'index'])->name('index');
-    Route::post('/', [OffresController::class, 'store'])->name('offres.store');
+    Route::post('/', [OffresController::class, 'store'])->middleware('throttle:20,1')->name('offres.store');
     Route::get('/search', [OffresController::class, 'search'])->name('offres.search');
-    Route::get('/searchia', [OffresController::class, 'searchia'])->name('offres.searchia');
+    Route::get('/searchia', [OffresController::class, 'searchia'])->middleware('throttle:20,1')->name('offres.searchia');
     Route::get('/offres/{id}/edit/', [OffresController::class, 'edit'])->name('edit.offres');
-    Route::put('/offres/update/{id}', [OffresController::class, 'update'])->name('offres.update');
+    Route::put('/offres/update/{id}', [OffresController::class, 'update'])->middleware('throttle:20,1')->name('offres.update');
     Route::delete('/offres/{id}', [OffresController::class, 'destroy'])->name('offres.destroy');
     Route::post('/profile/update', [UserController::class, 'update'])->name('entreprise.profile.update');
     Route::patch('/parametres', [ProfileController::class, 'updateEnterprise'])
@@ -371,6 +371,7 @@ Route::prefix('cv-generator')->middleware(['web', 'auth'])->group(function () {
  
 Route::middleware(['auth'])->group(function () {
     Route::post('/profile/change-password', [ProfileController::class, 'changePassword'])
+        ->middleware('throttle:5,1')
         ->name('profile.change-password');
 });
 

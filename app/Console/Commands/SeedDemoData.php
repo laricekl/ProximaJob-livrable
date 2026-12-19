@@ -59,7 +59,7 @@ class SeedDemoData extends Command
     {
         $this->info('  👤 Candidat...');
 
-        $user = User::firstOrCreate(
+        $user = User::unguarded(fn () => User::firstOrCreate(
             ['email' => 'test@example.com'],
             [
                 'name' => 'Dupont',
@@ -72,7 +72,7 @@ class SeedDemoData extends Command
                 'email_verified_at' => now(),
                 'salary_expectation_min' => 65000,
             ]
-        );
+        ));
 
         $user->syncRoles('candidat');
 
@@ -188,7 +188,7 @@ class SeedDemoData extends Command
     {
         $this->info('  🏢 Entreprise...');
 
-        $user = User::firstOrCreate(
+        $user = User::unguarded(fn () => User::firstOrCreate(
             ['email' => 'contact@techsolutions.com'],
             [
                 'name' => 'Laurent',
@@ -200,11 +200,11 @@ class SeedDemoData extends Command
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]
-        );
+        ));
 
         $user->syncRoles('entreprise');
 
-        $entreprise = Entreprise::updateOrCreate(
+        $entreprise = Entreprise::unguarded(fn () => Entreprise::updateOrCreate(
             ['user_id' => $user->id],
             [
                 'company_name' => 'Tech Solutions Inc.',
@@ -214,7 +214,7 @@ class SeedDemoData extends Command
                 'status' => 'approved',
                 'verified_at' => now(),
             ]
-        );
+        ));
     }
 
     private function seedOffers(): void
@@ -331,7 +331,7 @@ class SeedDemoData extends Command
                 ->exists();
             if ($exists) continue;
 
-            Postulation::create([
+            Postulation::unguarded(fn () => Postulation::create([
                 'user_id' => $candidate->id,
                 'offre_id' => $offer->id,
                 'status' => $statuses[$i] ?? 'en_attente',
@@ -344,7 +344,7 @@ class SeedDemoData extends Command
                     'competences_generales' => [85, 95, 80, 50, 90][$i] ?? 80,
                     'experience' => [90, 90, 80, 45, 90][$i] ?? 80,
                 ]),
-            ]);
+            ]));
         }
     }
 
@@ -412,7 +412,7 @@ class SeedDemoData extends Command
         $candidate = User::where('email', 'test@example.com')->first();
         if (!$candidate) return;
 
-        UserAbonnement::updateOrCreate(
+        UserAbonnement::unguarded(fn () => UserAbonnement::updateOrCreate(
             ['user_id' => $candidate->id, 'status' => 'Actif'],
             [
                 'abonnement_id' => 2,
@@ -420,6 +420,6 @@ class SeedDemoData extends Command
                 'date_fin' => now()->addDays(20),
                 'status' => 'Actif',
             ]
-        );
+        ));
     }
 }

@@ -47,7 +47,11 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    // Chiffrées par défaut (audit G15) : la charge utile stockée (base ou
+    // fichier) est illisible sans APP_KEY. Impact du passage à true :
+    // les sessions existantes non chiffrées deviennent illisibles, donc
+    // déconnexion unique des utilisateurs connectés au déploiement.
+    'encrypt' => env('SESSION_ENCRYPT', true),
 
     /*
     |--------------------------------------------------------------------------
@@ -169,7 +173,13 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Défaut sûr (audit G15) : true en production ou dès qu'APP_URL est en
+    // HTTPS (démo Funnel comprise), false en local HTTP pour ne pas casser
+    // le développement. SESSION_SECURE_COOKIE explicite gagne toujours —
+    // c'est la sortie de secours si un environnement « production » est
+    // temporairement servi en HTTP.
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'
+        || str_starts_with((string) env('APP_URL', ''), 'https://')),
 
     /*
     |--------------------------------------------------------------------------

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
+
 use App\Mail\EntrepriseValidated;
 use App\Models\AdminAuditLog;
 use App\Models\CvGenere;
@@ -35,9 +37,9 @@ class AdminOperationsController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->string('search');
-            $query->where(fn ($q) => $q->where('company_name', 'like', "%{$search}%")
-                ->orWhere('neq', 'like', "%{$search}%")
-                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$search}%")));
+            $query->where(fn ($q) => $q->where('company_name', 'like', LikeSearch::contains($search))
+                ->orWhere('neq', 'like', LikeSearch::contains($search))
+                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', LikeSearch::contains($search))));
         }
         if ($request->filled('status')) {
             $query->whereIn('status', Entreprise::statusVariants($request->status));
@@ -110,8 +112,8 @@ class AdminOperationsController extends Controller
         $query = Postulation::with(['user', 'offre.entreprise']);
         if ($request->filled('search')) {
             $search = $request->string('search');
-            $query->where(fn ($q) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('prenom', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%"))
-                ->orWhereHas('offre', fn ($o) => $o->where('titre', 'like', "%{$search}%")->orWhere('poste', 'like', "%{$search}%")));
+            $query->where(fn ($q) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', LikeSearch::contains($search))->orWhere('prenom', 'like', LikeSearch::contains($search))->orWhere('email', 'like', LikeSearch::contains($search)))
+                ->orWhereHas('offre', fn ($o) => $o->where('titre', 'like', LikeSearch::contains($search))->orWhere('poste', 'like', LikeSearch::contains($search))));
         }
         if ($request->filled('status')) {
             $query->whereIn('status', Postulation::statusVariants($request->status));
@@ -135,7 +137,7 @@ class AdminOperationsController extends Controller
     {
         $postulation = Postulation::findOrFail($postulation);
         $data = $request->validate(['status' => ['required', Rule::in(['en_attente', 'shortlisted', 'contacted', 'interview', 'accepted', 'rejected'])]]);
-        $postulation->update($data);
+        $postulation->forceFill($data)->save(); // status validé, hors fillable (G12)
         $this->audit('candidature.status', $postulation, "Candidature #{$postulation->id} passée au statut {$data['status']}.");
 
         return back()->with('success', 'Le statut de la candidature a été mis à jour.');
@@ -163,7 +165,7 @@ class AdminOperationsController extends Controller
     {
         $candidature = Postulation::findOrFail($postulation);
         $data = $request->validate(['admin_notes' => ['nullable', 'string', 'max:5000']]);
-        $candidature->update($data);
+        $candidature->forceFill($data)->save(); // admin_notes validé, hors fillable (G12)
         $this->audit('candidature.notes', $candidature, "Notes internes de la candidature #{$candidature->id} mises à jour.");
 
         return back()->with('success', 'Notes internes enregistrées.');
@@ -194,7 +196,7 @@ class AdminOperationsController extends Controller
     {
         $query = Ressource::query();
         if ($request->filled('search')) {
-            $query->where('titre', 'like', '%'.$request->search.'%');
+            $query->where('titre', 'like', LikeSearch::contains($request->search));
         }
         $ressources = $query->latest()->paginate(15)->withQueryString();
 

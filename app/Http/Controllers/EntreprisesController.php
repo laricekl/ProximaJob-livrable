@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Offre;
@@ -41,10 +43,10 @@ class EntreprisesController extends Controller
     if ($request->filled('search')) {
         $search = $request->search;
         $offresQuery->where(function ($query) use ($search) {
-            $query->where('titre', 'like', "%{$search}%")
-                ->orWhere('poste', 'like', "%{$search}%")
-                ->orWhere('localisation', 'like', "%{$search}%")
-                ->orWhere('description', 'like', "%{$search}%");
+            $query->where('titre', 'like', LikeSearch::contains($search))
+                ->orWhere('poste', 'like', LikeSearch::contains($search))
+                ->orWhere('localisation', 'like', LikeSearch::contains($search))
+                ->orWhere('description', 'like', LikeSearch::contains($search));
         });
     }
 
@@ -111,9 +113,9 @@ $notifications = \App\Models\Notification::where('user_id', Auth()->id())
         if ($request->filled('search')) {
             $search = $request->string('search')->toString();
             $offresQuery->where(function ($query) use ($search) {
-                $query->where('titre', 'like', "%{$search}%")
-                    ->orWhere('poste', 'like', "%{$search}%")
-                    ->orWhere('localisation', 'like', "%{$search}%");
+                $query->where('titre', 'like', LikeSearch::contains($search))
+                    ->orWhere('poste', 'like', LikeSearch::contains($search))
+                    ->orWhere('localisation', 'like', LikeSearch::contains($search));
             });
         }
 
@@ -302,13 +304,13 @@ private function calculateStatsWithAutoPostulations($entrepriseId)
             return back()->with('error', 'Un abonnement actif ou en attente existe déjà pour ce compte.');
         }
 
-        UserAbonnement::create([
+        tap(new UserAbonnement)->forceFill([
             'user_id' => Auth::id(),
             'abonnement_id' => $plan->id,
             'date_debut' => Carbon::now(),
             'date_fin' => Carbon::now()->addDays(max(1, (int) $plan->duree)),
             'status' => (float) $plan->montant > 0 ? 'En attente' : 'Actif',
-        ]);
+        ])->save();
 
         return back()->with('success', 'Votre demande a été transmise. L’activation sera confirmée après validation du paiement.');
     }
@@ -325,10 +327,10 @@ private function calculateStatsWithAutoPostulations($entrepriseId)
             ->latest('date_fin')
             ->firstOrFail();
 
-        $subscription->update([
+        $subscription->forceFill([
             'status' => 'Annulé',
             'date_fin' => now(),
-        ]);
+        ])->save();
 
         return redirect()->route('entreprise.abonnements')
             ->with('success', 'Votre abonnement a été annulé.');

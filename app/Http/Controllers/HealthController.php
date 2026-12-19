@@ -21,11 +21,19 @@ class HealthController extends Controller
         $allPassed = !in_array(false, array_column($checks, 'ok'), true);
         $status = $allPassed ? 200 : 503;
 
-        return response()->json([
+        // Détail DB/cache réservé aux utilisateurs authentifiés (ou en
+        // local) : en public, seul le statut global est exposé. La sonde
+        // de vivacité publique reste /up (bootstrap/app.php).
+        $payload = [
             'status' => $allPassed ? 'healthy' : 'degraded',
             'timestamp' => now()->toIso8601String(),
-            'checks' => $checks,
-        ], $status);
+        ];
+
+        if (app()->environment('local') || auth()->check()) {
+            $payload['checks'] = $checks;
+        }
+
+        return response()->json($payload, $status);
     }
 
     private function checkDatabase(): array

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\LikeSearch;
+
 use App\Http\Controllers\Controller;
 use App\Models\TypeOffre;
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ class TypeOffreController extends Controller
 
         $types = TypeOffre::query()
             ->withCount('offres')
-            ->when($search, fn($q) => $q->where('nom', 'LIKE', '%'.$search.'%'))
+            ->when($search, fn($q) => $q->where('nom', 'LIKE', LikeSearch::contains($search)))
             ->orderBy('nom')
             ->paginate(20)
             ->withQueryString();

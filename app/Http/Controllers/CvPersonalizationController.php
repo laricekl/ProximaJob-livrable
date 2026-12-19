@@ -9,6 +9,7 @@ use App\Models\CvGenere;
 use App\Models\CvProfile;
 use App\Models\Offre;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -255,7 +256,7 @@ class CvPersonalizationController extends Controller
     private function createVirtualOffer(Request $request): \stdClass
     {
         $offer = new \stdClass();
-        $offer->id = $request->integer('offre_id') ?: 'virtual_' . uniqid();
+        $offer->id = $request->integer('offre_id') ?: 'virtual_' . Str::uuid();
         $offer->titre = $request->offer_title;
         $offer->poste = $request->offer_title;
         $offer->description = $request->offer_details;

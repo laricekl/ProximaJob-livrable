@@ -39,6 +39,35 @@ return Application::configure(basePath: dirname(__DIR__))
             ]);
         }
 
+        // Proxies de confiance (audit G14) : pilotés par TRUSTED_PROXIES
+        // dans le .env du serveur, jamais codés en dur. Défaut (variable
+        // absente ou vide) : AUCUN proxy de confiance — les en-têtes
+        // X-Forwarded-* d'un client direct sont ignorés, donc l'IP vue
+        // par le throttle et la liste IP admin ne peut pas être falsifiée.
+        // À régler seulement si la topologie réelle met un proxy devant
+        // l'app (à confirmer au déploiement VPS) : liste d'IP/CIDR du
+        // proxy séparées par des virgules, ou REMOTE_ADDR si seul le
+        // proxy peut joindre l'app. '*' (faire confiance à l'appelant
+        // direct, quel qu'il soit) n'est accepté que s'il est écrit
+        // explicitement dans le .env — réservé à la démo derrière
+        // Tailscale Funnel, jamais en production publique.
+        // En-têtes limités à FOR/PROTO/PORT : X-Forwarded-Host n'est
+        // volontairement pas cru, pour ne pas rouvrir l'empoisonnement
+        // par Host fermé par trustHosts ci-dessus (B7) ; les URL de
+        // production partent de toute façon d'APP_URL (forceRootUrl).
+        $trustedProxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', ''))
+        )));
+        if ($trustedProxies !== []) {
+            $middleware->trustProxies(
+                at: $trustedProxies === ['*'] ? '*' : $trustedProxies,
+                headers: Request::HEADER_X_FORWARDED_FOR
+                    | Request::HEADER_X_FORWARDED_PROTO
+                    | Request::HEADER_X_FORWARDED_PORT,
+            );
+        }
+
         // Le webhook Stripe arrive sans jeton CSRF : sa signature fait foi.
         $middleware->validateCsrfTokens(except: ['stripe/webhook']);
         // Extend Laravel's default web group instead of replacing it. The
