@@ -359,11 +359,13 @@ class AdminOperationsController extends Controller
         $relative = ltrim(rawurldecode($urlPath), '/');
         $relative = Str::after($relative, 'storage/');
         $candidates = [
+            Storage::disk('private')->path($relative),
             public_path(ltrim(rawurldecode($urlPath), '/')),
             Storage::disk('public')->path($relative),
             Storage::path($relative),
         ];
         $allowedRoots = array_filter([
+            realpath(Storage::disk('private')->path('')),
             realpath(public_path('assets/cvs')),
             realpath(Storage::disk('public')->path('')),
             realpath(Storage::path('')),

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PrivateDocuments;
+
 use App\Services\JobMatchingService;
 use App\Models\CvGenere;
 use App\Models\CvProfile;
@@ -179,11 +181,11 @@ class CvPersonalizationController extends Controller
         $filePath = 'personalized-cvs/' . $filename;
         $this->ownedGeneratedCvOrFail($filePath);
 
-        if (!Storage::disk('public')->exists($filePath)) {
+        if (!PrivateDocuments::exists($filePath)) {
             abort(404, 'CV introuvable.');
         }
 
-        $fullPath = Storage::disk('public')->path($filePath);
+        $fullPath = PrivateDocuments::resolve($filePath);
 
         return response()->file($fullPath, [
             'Content-Type' => 'application/pdf',
@@ -200,7 +202,7 @@ class CvPersonalizationController extends Controller
         $filePath = 'personalized-cvs/' . $filename;
         $generatedCv = $this->ownedGeneratedCvOrFail($filePath);
         
-        if (!Storage::disk('public')->exists($filePath)) {
+        if (!PrivateDocuments::exists($filePath)) {
             abort(404);
         }
 
@@ -226,7 +228,7 @@ class CvPersonalizationController extends Controller
         $filePath = 'personalized-cvs/' . $filename;
         $this->ownedGeneratedCvOrFail($filePath);
         
-        if (!Storage::disk('public')->exists($filePath)) {
+        if (!PrivateDocuments::exists($filePath)) {
             abort(404);
         }
 
@@ -236,7 +238,7 @@ class CvPersonalizationController extends Controller
             : 'candidat';
         $downloadName = 'CV_'.$candidateName.'.pdf';
 
-        return Storage::disk('public')->download($filePath, $downloadName);
+        return response()->download(PrivateDocuments::resolve($filePath), $downloadName);
     }
 
     private function ownedGeneratedCvOrFail(string $filePath): CvGenere

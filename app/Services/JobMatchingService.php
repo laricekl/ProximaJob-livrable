@@ -691,7 +691,7 @@ class JobMatchingService
             $filename = $this->generatedCvFilename($candidateId, $options['template_style'], (int) $offer->id);
             $filePath = 'personalized-cvs/' . $filename;
             
-            Storage::disk('public')->put($filePath, $pdf->output());
+            Storage::disk('private')->put($filePath, $pdf->output());
 
             CvGenere::create([
                 'cv_profile_id' => $cvProfile->id,
@@ -1415,7 +1415,7 @@ private function normalizePromptList(array|string|null $value): array
             );
             $filePath = 'personalized-cvs/' . $filename;
             
-            Storage::disk('public')->put($filePath, $pdf->output());
+            Storage::disk('private')->put($filePath, $pdf->output());
 
             CvGenere::create([
                 'cv_profile_id' => $cvProfile->id,
@@ -1444,7 +1444,7 @@ private function normalizePromptList(array|string|null $value): array
                 'success' => true,
                 'filename' => $filename,
                 'file_path' => $filePath,
-                'file_url' => Storage::disk('public')->url($filePath)
+                'file_url' => route('cv.personalization.inline', ['filename' => basename($filePath)])
             ];
 
         } catch (\Exception $e) {
@@ -1509,10 +1509,10 @@ private function generateCoverLetter(int $candidateId, int $offerId): ?string
             ->setPaper('a4')
             ->setOption('dpi', 150);
         
-        $filename = 'lettre_motivation_' . $cvProfile->prenom . '_' . $cvProfile->nom . '_' . $offerId . '_' . time() . '.pdf';
+        $filename = 'lettre_motivation_' . \Illuminate\Support\Str::uuid()->toString() . '.pdf';
         $filePath = 'cover-letters/' . $filename;
         
-        Storage::disk('public')->put($filePath, $pdf->output());
+        Storage::disk('private')->put($filePath, $pdf->output());
         
         Log::info('Lettre de motivation générée avec succès', [
             'candidate_id' => $candidateId,

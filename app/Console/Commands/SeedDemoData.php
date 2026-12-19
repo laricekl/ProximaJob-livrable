@@ -27,6 +27,12 @@ class SeedDemoData extends Command
 
     public function handle(): int
     {
+        if (config('app.env') === 'production') {
+            $this->error('demo:seed est interdit en production (comptes au mot de passe connu).');
+
+            return self::FAILURE;
+        }
+
         $this->info('🌱 Remplissage des données de démo...');
 
         $this->seedCandidate();

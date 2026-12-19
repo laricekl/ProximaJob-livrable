@@ -19,6 +19,10 @@ class DatabaseSeeder extends Seeder
         ]);
 
        
+        if (config('app.env') === 'production') {
+            return;
+        }
+
         $user = User::firstOrCreate(
             ['email' => 'test@example.com'],
             [

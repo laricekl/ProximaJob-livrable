@@ -27,6 +27,18 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
+        // Anti-empoisonnement par en-tête Host : en production, seul le
+        // domaine déclaré dans APP_URL (et ses sous-domaines) est accepté,
+        // pour que les liens de reset/vérification ne pointent jamais
+        // vers un domaine étranger.
+        $appHost = parse_url((string) env('APP_URL', ''), PHP_URL_HOST);
+        if ($appHost && ! in_array($appHost, ['localhost', '127.0.0.1'], true)) {
+            $middleware->trustHosts(at: [
+                '^'.preg_quote($appHost).'$',
+                '^.+\.'.preg_quote($appHost).'$',
+            ]);
+        }
+
         // Le webhook Stripe arrive sans jeton CSRF : sa signature fait foi.
         $middleware->validateCsrfTokens(except: ['stripe/webhook']);
         // Extend Laravel's default web group instead of replacing it. The

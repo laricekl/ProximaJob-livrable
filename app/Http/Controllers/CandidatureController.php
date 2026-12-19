@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PrivateDocuments;
+use App\Support\SafeUpload;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
@@ -206,7 +209,7 @@ class CandidatureController extends Controller
             ->whereHas('cvProfile', fn ($query) => $query->where('user_id', $userId))
             ->first();
 
-        if (!$generatedCv || !Storage::disk('public')->exists($generatedCv->chemin_fichier)) {
+        if (!$generatedCv || !PrivateDocuments::exists($generatedCv->chemin_fichier)) {
             throw new \RuntimeException('Le CV généré sélectionné est introuvable pour cette offre.');
         }
 
@@ -214,38 +217,20 @@ class CandidatureController extends Controller
     }
 
     private function storeFile($file, $path, $namePrefix)
-{
-    if (!$file || !$file->isValid()) {
-        return null;
-    }
+    {
+        if (! $file || ! $file->isValid()) {
+            return null;
+        }
 
-    $extension = $file->getClientOriginalExtension();
-    $filename = "{$namePrefix}.{$extension}";
-    
-    // Utiliser le dossier public
-    $storagePath = public_path("assets/cvs/{$path}");
-    
-    // Créer le dossier s'il n'existe pas
-    if (!File::exists($storagePath)) {
-        File::makeDirectory($storagePath, 0755, true);
+        // Document personnel : disque privé, extension dérivée du contenu.
+        $extension = SafeUpload::extension($file, ['pdf', 'doc', 'docx', 'jpg', 'png']);
+        $filename = "{$namePrefix}.{$extension}";
+        $relative = "assets/cvs/{$path}/{$filename}";
+
+        $file->storeAs("assets/cvs/{$path}", $filename, PrivateDocuments::disk());
+
+        return $relative;
     }
-    
-    try {
-        // Déplacer le fichier
-        $file->move($storagePath, $filename);
-        
-        // Retourner le chemin relatif pour la base de données
-        return "assets/cvs/{$path}/{$filename}";
-        
-    } catch (\Exception $e) {
-        Log::error('Erreur stockage fichier', [
-            'path' => $storagePath,
-            'filename' => $filename,
-            'error' => $e->getMessage()
-        ]);
-        throw $e;
-    }
-}
 
     public function checkEmail(Request $request)
     {
@@ -263,13 +248,14 @@ class CandidatureController extends Controller
             abort(403);
         }
 
-        if (!Storage::exists($candidature->cv)) {
+        $cvFullPath = PrivateDocuments::resolve($candidature->cv);
+        if (! $cvFullPath) {
             abort(404, 'Fichier introuvable');
         }
 
         // Retourne une réponse avec l'en-tête PDF
         return response()->file(
-            Storage::path($candidature->cv),
+            $cvFullPath,
             ['Content-Type' => 'application/pdf']
         );
     }
@@ -400,36 +386,18 @@ class CandidatureController extends Controller
  */
 private function resolveCVPath(string $filePath): string
 {
-    // Si c'est un chemin de storage (CV Gemini)
-    if (str_contains($filePath, 'personalized-cvs/')) {
-        return Storage::disk('public')->path($filePath);
-    }
-    
-    // Si c'est un chemin storage standard
-    if (str_contains($filePath, 'storage/')) {
-        return Storage::disk('public')->path(str_replace('storage/', '', $filePath));
-    }
-    
-    // Si c'est un chemin public (CV classique)
-    return public_path($filePath);
+    // Disque privé d'abord, repli sur les anciens emplacements publics
+    // le temps de la migration (documents:migrer-prives).
+    return PrivateDocuments::resolve($filePath) ?? public_path($filePath);
 }
 
 
 
 private function resolveLetterPath(string $filePath): string
 {
-    // Si c'est un chemin de storage (letter Gemini) 
-    if (str_contains($filePath, 'cover-letters/')) {
-        return Storage::disk('public')->path($filePath);
-    }
-    
-    // Si c'est un chemin storage standard
-    if (str_contains($filePath, 'storage/')) {
-        return Storage::disk('public')->path(str_replace('storage/', '', $filePath));
-    }
-    
-    // Si c'est un chemin public (letter classique)
-    return public_path($filePath);
+    // Disque privé d'abord, repli sur les anciens emplacements publics
+    // le temps de la migration (documents:migrer-prives).
+    return PrivateDocuments::resolve($filePath) ?? public_path($filePath);
 }
 
 /**
@@ -771,6 +739,7 @@ private function getStatusMessage($status)
 
     $realPath = realpath($fullPath);
     $allowedRoots = array_filter([
+        realpath(Storage::disk('private')->path('')),
         realpath(public_path('assets/cvs')),
         realpath(Storage::disk('public')->path('')),
     ]);

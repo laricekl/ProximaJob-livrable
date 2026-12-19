@@ -51,15 +51,16 @@ class CvGenere extends Model
         return config('cv_templates.'.($this->template_style ?: 'modern').'.label', 'Moderne');
     }
 
-    // Accessor pour l'URL du fichier
+    // Accessor pour l'URL du fichier : route authentifiée et autorisée,
+    // jamais un lien direct vers le fichier (document personnel).
     public function getUrlFichierAttribute()
     {
-        return asset('storage/' . $this->chemin_fichier);
+        return route('cv.personalization.inline', ['filename' => basename((string) $this->chemin_fichier)]);
     }
 
     // Accessor pour le chemin complet du fichier
     public function getCheminCompletAttribute()
     {
-        return storage_path('app/public/' . $this->chemin_fichier);
+        return \App\Support\PrivateDocuments::resolve($this->chemin_fichier);
     }
 }

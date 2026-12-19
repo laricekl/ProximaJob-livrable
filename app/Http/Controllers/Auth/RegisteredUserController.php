@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Support\SafeUpload;
+
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Notification;
@@ -147,7 +149,7 @@ class RegisteredUserController extends Controller
     $logoPath = null;
     if ($request->hasFile('logo')) {
         $logo = $request->file('logo');
-        $logoName = Str::slug($request->company_name) . '-logo-' . time() . '.' . $logo->getClientOriginalExtension();
+        $logoName = Str::slug($request->company_name) . '-logo-' . Str::uuid()->toString() . '.' . SafeUpload::extension($logo, ['jpg', 'png', 'gif']);
         $logo->move(public_path('assets/images/entreprises'), $logoName);
         $logoPath = 'assets/images/entreprises/' . $logoName;
     }
@@ -237,7 +239,7 @@ public function entrepreisestore(Request $request)
     $logoPath = null;
     if ($request->hasFile('logo')) {
         $logo = $request->file('logo');
-        $logoName = Str::slug($request->company_name) . '-logo-' . time() . '.' . $logo->getClientOriginalExtension();
+        $logoName = Str::slug($request->company_name) . '-logo-' . Str::uuid()->toString() . '.' . SafeUpload::extension($logo, ['jpg', 'png', 'gif']);
         $logo->move(public_path('assets/images/entreprises'), $logoName);
         $logoPath = 'assets/images/entreprises/' . $logoName;
     }
