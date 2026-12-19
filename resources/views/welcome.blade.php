@@ -655,7 +655,7 @@
           <span class="text-secondary-container">{{ __('propulsée par l\'IA.') }}</span>
         </h1>
         <p class="hero-reveal hero-reveal--2 text-base md:text-lg text-on-surface-variant max-w-2xl mx-auto mt-4 md:mt-6 leading-relaxed">
-          {{ __('Déposez votre CV et laissez MatchJuste analyser votre profil pour vous connecter aux meilleures opportunités adaptées à vos compétences.') }}
+          {{ __('Déposez votre CV et laissez MatchJuste comparer votre profil aux offres publiées pour repérer celles qui correspondent à vos compétences.') }}
         </p>
 
         <!-- Search Bar -->
@@ -721,7 +721,7 @@
         <!-- Stats -->
         <div class="hero-reveal hero-reveal--4 mt-6 md:mt-10 max-w-xl mx-auto grid grid-cols-3 gap-2 md:gap-4">
           <div class="bg-white/60 backdrop-blur-sm rounded-2xl px-3 md:px-6 py-3 md:py-4 text-center border border-white/50 shadow-sm">
-            <p class="text-xl md:text-3xl font-bold text-primary font-serif">{{ number_format($totalOffres, 0, ',', ' ') }}<span class="text-secondary-container">+</span></p>
+            <p class="text-xl md:text-3xl font-bold text-primary font-serif">{{ number_format($totalOffres, 0, ',', ' ') }}</p>
             <p class="text-2xs md:text-xs text-on-surface-variant/60 uppercase tracking-widest mt-1">{{ __('Emplois') }}</p>
           </div>
           <div class="bg-white/60 backdrop-blur-sm rounded-2xl px-3 md:px-6 py-3 md:py-4 text-center border border-white/50 shadow-sm">
@@ -729,7 +729,7 @@
             <p class="text-2xs md:text-xs text-on-surface-variant/60 uppercase tracking-widest mt-1">{{ __('Utilisateurs') }}</p>
           </div>
           <div class="bg-white/60 backdrop-blur-sm rounded-2xl px-3 md:px-6 py-3 md:py-4 text-center border border-white/50 shadow-sm">
-            <p class="text-xl md:text-3xl font-bold text-primary font-serif">{{ number_format($totalEntreprises, 0, ',', ' ') }}<span class="text-secondary-container">+</span></p>
+            <p class="text-xl md:text-3xl font-bold text-primary font-serif">{{ number_format($totalEntreprises, 0, ',', ' ') }}</p>
             <p class="text-2xs md:text-xs text-on-surface-variant/60 uppercase tracking-widest mt-1">{{ __('Entreprises') }}</p>
           </div>
         </div>
@@ -759,11 +759,10 @@
                   <div class="overflow-hidden flex-shrink min-w-0">
                     <div id="spotlight2-text" class="space-y-1 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] w-full sm:w-[280px] min-h-[120px]" style="transform: translateX(0);">
                       <div class="flex items-center gap-3">
-                        <span class="px-2 py-0.5 rounded bg-secondary-container/10 text-secondary-container text-2xs font-black uppercase tracking-wider border border-secondary-container/20">{{ __('Partenaire Élite') }}</span>
-                        <span class="text-2xs text-primary/40 font-medium italic">{{ __('Solution recrutement') }}</span>
+                        <span class="px-2 py-0.5 rounded bg-secondary-container/10 text-secondary-container text-2xs font-black uppercase tracking-wider border border-secondary-container/20">{{ __('Entreprise sur MatchJuste') }}</span>
                       </div>
-                      <h3 class="text-xl md:text-2xl font-bold text-primary truncate" id="spotlight2-name">{{ __('MatchJuste Entreprise') }}</h3>
-                      <p class="text-primary/60 text-sm italic font-medium line-clamp-3 min-h-[3.5rem]" id="spotlight2-quote">{{ __('"La plateforme tout-en-un pour trouver, évaluer et recruter les meilleurs talents."') }}</p>
+                      <h3 class="text-xl md:text-2xl font-bold text-primary truncate" id="spotlight2-name">{{ $featuredEntreprises->first()?->company_name }}</h3>
+                      <p class="text-primary/60 text-sm font-medium line-clamp-3 min-h-[3.5rem]" id="spotlight2-quote">{{ Str::limit($featuredEntreprises->first()?->description ?? '', 100) }}</p>
                     </div>
                   </div>
                 </div>
@@ -794,22 +793,22 @@
           <span
             class="inline-block px-3 py-1 rounded-full bg-primary-container text-white text-2xs md:text-xs uppercase tracking-widest">{{ __('L\'Excellence au service de votre carrière') }}</span>
           <h2 class="text-2xl md:text-4xl font-bold font-serif text-primary leading-tight">
-            {{ __('Bien plus qu\'un portail,') }}<br /><span class="text-secondary-container italic">{{ __('votre concierge dédié.') }}</span>
+            {{ __('Bien plus qu\'un portail,') }}<br /><span class="text-secondary-container italic">{{ __('un coup de pouce pour postuler.') }}</span>
           </h2>
-          <p class="text-on-surface-variant text-sm md:text-lg leading-relaxed">{{ __('Notre algorithme prédictif analyse votre trajectoire, vos soft skills et votre potentiel pour vous proposer des postes qui correspondent à votre vision.') }}</p>
+          <p class="text-on-surface-variant text-sm md:text-lg leading-relaxed">{{ __('Un score de compatibilité compare vos compétences et votre expérience aux exigences de chaque offre, pour vous aider à repérer les postes pertinents. La décision finale vous appartient toujours.') }}</p>
           <div class="grid grid-cols-2 gap-4">
             <div class="flex items-start gap-3">
               <span class="material-symbols-outlined text-secondary-container mt-1">auto_awesome</span>
               <div>
-                <h4 class="font-semibold text-primary text-sm">{{ __('Matching de Précision') }}</h4>
-                <p class="text-on-surface-variant text-sm">{{ __('Réduction de 70% du temps de recherche.') }}</p>
+                <h4 class="font-semibold text-primary text-sm">{{ __('Score de compatibilité') }}</h4>
+                <p class="text-on-surface-variant text-sm">{{ __('Voyez en un coup d’œil à quel point votre profil correspond à une offre.') }}</p>
               </div>
             </div>
             <div class="flex items-start gap-3">
               <span class="material-symbols-outlined text-secondary-container mt-1">shield_person</span>
               <div>
-                <h4 class="font-semibold text-primary text-sm">{{ __('Accès Exclusif') }}</h4>
-                <p class="text-on-surface-variant text-sm">{{ __('Offres non publiées sur le marché public.') }}</p>
+                <h4 class="font-semibold text-primary text-sm">{{ __('Offres publiées par les employeurs') }}</h4>
+                <p class="text-on-surface-variant text-sm">{{ __('Consultez les offres que les employeurs publient sur la plateforme.') }}</p>
               </div>
             </div>
           </div>
@@ -915,7 +914,6 @@
     <!-- PRICING · Cartes 3D -->
     @php
       $discoveryPlan = $abonnements->first(fn ($plan) => in_array(mb_strtolower($plan->nom), ['decouverte', 'découverte', 'basique', 'gratuit'], true));
-      $proPlan = $abonnements->first(fn ($plan) => in_array(mb_strtolower($plan->nom), ['pro', 'premium'], true));
       $enterprisePlan = $abonnements->first(fn ($plan) => mb_strtolower($plan->nom) === 'entreprise');
       $formatPlanPrice = fn ($plan, $fallback) => $plan
         ? rtrim(rtrim(number_format((float) $plan->montant, 2, ',', ' '), '0'), ',')
@@ -948,8 +946,8 @@
                 </div>
                 <ul class="mt-4 space-y-2 text-xs text-outline text-left">
                   <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-secondary-container">check</span> {{ __('Accès aux offres') }}</li>
-                  <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-secondary-container">check</span> {{ __('3 candidatures par mois') }}</li>
-                  <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-outline-variant">close</span> {{ __('CV personnalisé par IA') }}</li>
+                  <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-secondary-container">check</span> {{ __('Candidatures gratuites') }}</li>
+                  <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-secondary-container">check</span> {{ __('Aucun forfait payant candidat') }}</li>
                 </ul>
                 <a href="{{ route('register') }}" class="block mt-5 w-full py-3 rounded-full text-sm font-semibold min-h-[44px] border border-outline-variant/40 text-primary hover:bg-black/5 transition-colors text-center">{{ __('Commencer') }}</a>
               </div>
@@ -971,6 +969,7 @@
                   <p class="text-4xl font-bold text-primary">{{ $formatPlanPrice($enterprisePlan, '399') }}<span class="text-lg text-outline">$</span></p>
                   <p class="text-xs text-outline">/{{ $enterprisePlan?->duree ?? 365 }} {{ __('jours') }}</p>
                 </div>
+                <p class="mt-1 text-2xs text-outline">{{ __('399 $ CAD / an, TPS et TVQ en sus. Paiement unique, sans renouvellement automatique.') }}</p>
                 <ul class="mt-4 space-y-2 text-xs text-outline text-left">
                   <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-secondary-container">check</span> {{ __('Offres illimitées') }}</li>
                   <li class="flex items-center gap-2"><span class="material-symbols-outlined text-sm text-secondary-container">check</span> {{ __('Matching des candidats') }}</li>

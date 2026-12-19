@@ -232,9 +232,14 @@
       }
 
       .cookie-consent-separator,
-      .cookie-optional-note,
-      .cookie-policy-link {
+      .cookie-optional-note {
         display: none;
+      }
+
+      /* Le lien vers la politique cookies reste visible sur mobile. */
+      .cookie-policy-link {
+        display: inline-block;
+        white-space: nowrap;
       }
 
       .cookie-consent-shell.is-preferences-mode .cookie-consent-summary {
@@ -291,7 +296,7 @@
         <div class="cookie-consent-line cookie-mini-note text-xs leading-5 md:text-[13px]">
           <span class="cookie-consent-title">Cookies</span>
           <span class="cookie-consent-separator" aria-hidden="true"></span>
-          <span class="cookie-optional-note">{{ __('Audience, préférences et marketing en option.') }}</span>
+          <span class="cookie-optional-note">{{ __('Essentiels, et préférences en option. Choix conservé 6 mois.') }}</span>
           <a href="{{ route('cookies.policy') }}" class="cookie-policy-link font-bold text-secondary-container hover:underline">{{ __('Politique cookies') }}</a>
         </div>
       </div>
@@ -328,7 +333,7 @@
           <div class="flex items-start justify-between gap-4">
             <div>
               <h3 class="text-sm font-bold text-primary">{{ __('Mesure d\'audience') }}</h3>
-              <p class="mt-1 text-sm text-on-surface-variant">{{ __('Mesurer les visites, comprendre les parcours et améliorer le produit sans casser l\'expérience.') }}</p>
+              <p class="mt-1 text-sm text-on-surface-variant">{{ __('Non actif actuellement : aucun outil de mesure d’audience n’est chargé sur le site. Cette catégorie ne sera activée, le cas échéant, qu’avec votre consentement.') }}</p>
             </div>
             <button type="button" class="cookie-choice-chip rounded-full border border-outline-variant/20 px-3 py-1 text-xs font-bold text-outline transition" data-cookie-toggle="analytics" aria-pressed="false">
               {{ __('Désactivé') }}
@@ -352,7 +357,7 @@
           <div class="flex items-start justify-between gap-4">
             <div>
               <h3 class="text-sm font-bold text-primary">{{ __('Marketing') }}</h3>
-              <p class="mt-1 text-sm text-on-surface-variant">{{ __('Campagnes, pixels publicitaires et intégrations sociales non essentielles.') }}</p>
+              <p class="mt-1 text-sm text-on-surface-variant">{{ __('Non actif actuellement : aucun pixel publicitaire ni outil de reciblage n’est chargé sur le site. Cette catégorie ne sera activée, le cas échéant, qu’avec votre consentement.') }}</p>
             </div>
             <button type="button" class="cookie-choice-chip rounded-full border border-outline-variant/20 px-3 py-1 text-xs font-bold text-outline transition" data-cookie-toggle="marketing" aria-pressed="false">
               {{ __('Désactivé') }}
@@ -386,7 +391,7 @@
   <script>
     (() => {
       const COOKIE_NAME = 'pj_cookie_preferences';
-      const COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
+      const COOKIE_MAX_AGE = 60 * 60 * 24 * 180; // 6 mois (180 jours), aligné sur la politique cookies
       const root = document.querySelector('[data-cookie-root]');
       const floatingTrigger = document.querySelector('[data-cookie-open]');
 

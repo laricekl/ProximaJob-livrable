@@ -37,6 +37,24 @@ class SocialAuthController extends Controller
 
             $role = 'candidat';
 
+            // Création de compte via OAuth : mêmes acceptations que le
+            // formulaire courriel, recueillies AVANT la redirection et
+            // conservées en session jusqu'au callback. Sans elles, pas
+            // de redirection — donc pas de création sans acceptation.
+            if ($mode === 'register') {
+                $accepted = fn (string $key) => in_array($request->query($key), ['1', 'on', 'yes', 'true'], true);
+                if (! $accepted('terms') || ! $accepted('age_attestation')) {
+                    return redirect()->route('register')
+                        ->with('error', 'Pour créer un compte, confirmez votre âge et acceptez les conditions d’utilisation et la politique de confidentialité.');
+                }
+                session([
+                    'oauth_terms_accepted_at' => now()->toDateTimeString(),
+                    'oauth_terms_version' => config('consentements.terms_version'),
+                    'oauth_age_attested_at' => now()->toDateTimeString(),
+                    'oauth_newsletter_consent_at' => $accepted('newsletter') ? now()->toDateTimeString() : null,
+                ]);
+            }
+
             session(['oauth_mode' => $mode]);
             session(['oauth_role' => $role]);
 
@@ -85,7 +103,11 @@ class SocialAuthController extends Controller
             return redirect()->route('login')->with('error', 'La connexion externe a échoué. Veuillez réessayer.');
         } finally {
             // Nettoyer la session
-            session()->forget(['oauth_mode', 'oauth_role']);
+            session()->forget([
+                'oauth_mode', 'oauth_role',
+                'oauth_terms_accepted_at', 'oauth_terms_version',
+                'oauth_age_attested_at', 'oauth_newsletter_consent_at',
+            ]);
         }
     }
 
@@ -96,6 +118,15 @@ class SocialAuthController extends Controller
             return redirect()->route('register')->with('error', 'Un compte avec cette adresse email existe déjà. Connectez-vous plutôt.');
         }
 
+        // Acceptations recueillies avant la redirection (voir
+        // redirectToProvider) : sans elles en session — callback direct,
+        // session expirée — la création est refusée, jamais présumée.
+        $termsAcceptedAt = session('oauth_terms_accepted_at');
+        $ageAttestedAt = session('oauth_age_attested_at');
+        if (! $termsAcceptedAt || ! $ageAttestedAt) {
+            return redirect()->route('register')
+                ->with('error', 'Pour créer un compte, confirmez votre âge et acceptez les conditions d’utilisation et la politique de confidentialité.');
+        }
         // Créer un nouvel utilisateur. Mot de passe aléatoire fort : le compte
         // ne doit pas être ouvrable par mot de passe deviné.
         $user = User::create([
@@ -110,6 +141,10 @@ class SocialAuthController extends Controller
             'provider' => $provider,
             'provider_id' => (string) $socialUser->getId(),
             'email_verified_at' => $this->emailVerifiedByProvider($socialUser, $provider) ? now() : null,
+            'age_attested_at' => $ageAttestedAt,
+            'terms_accepted_at' => $termsAcceptedAt,
+            'terms_version' => session('oauth_terms_version') ?: config('consentements.terms_version'),
+            'newsletter_consent_at' => session('oauth_newsletter_consent_at'),
         ])->save();
         $user->syncRoles(['candidat']);
 

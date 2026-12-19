@@ -72,18 +72,7 @@ class CandidatureController extends Controller
 
         $userId = Auth::id();
         $offreId = $validated['offre_id'];
-        $hasUnlimitedApplications = Auth::user()->hasCurrentPlan('Pro');
-        $monthlyApplications = Postulation::where('user_id', $userId)
-            ->where('created_at', '>=', now()->startOfMonth())
-            ->count();
-
-        if (!$hasUnlimitedApplications && $monthlyApplications >= 3) {
-            DB::rollBack();
-            return response()->json([
-                'success' => false,
-                'message' => 'La formule Découverte permet trois candidatures par mois. Activez le forfait Pro pour continuer.',
-            ], 403);
-        }
+        // Candidats gratuits : aucune limite mensuelle de candidatures manuelles.
 
         $uniqueId = Str::uuid()->toString();
         

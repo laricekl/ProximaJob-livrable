@@ -89,7 +89,10 @@
                   </div>
                   <div>
                     <label for="neq" class="block text-sm font-semibold text-primary mb-1.5">NEQ</label>
-                    <input id="neq" name="neq" type="text" value="{{ old('neq', $entreprise->neq) }}" class="w-full px-4 py-3 bg-white border border-outline-variant/30 rounded-xl text-sm text-primary focus:border-secondary-container/50 focus:ring-0">
+                    <input id="neq" name="neq" type="text" value="{{ old('neq', $entreprise->neq) }}" @if($entreprise->verified_at) readonly @endif class="w-full px-4 py-3 bg-white border border-outline-variant/30 rounded-xl text-sm text-primary focus:border-secondary-container/50 focus:ring-0">
+                    @if($entreprise->verified_at)
+                      <p class="text-xs text-outline mt-1.5">{{ __('Le NEQ ne peut plus être modifié après la validation de l’entreprise. Contactez notre assistance pour toute correction.') }}</p>
+                    @endif
                   </div>
                 </div>
                 <div>
@@ -161,12 +164,45 @@
           <section id="donnees" class="card-glow rounded-2xl overflow-hidden scroll-mt-32">
             <div class="px-6 md:px-8 py-5 border-b border-outline-variant/10">
               <h2 class="text-xl font-bold font-serif text-primary">{{ __('Mes données personnelles') }}</h2>
-              <p class="text-sm text-on-surface-variant mt-1">{{ __('Téléchargez une copie des données que MatchJuste détient sur votre compte : profil, entreprise, offres publiées, abonnements et notifications (format JSON).') }}</p>
+              <p class="text-sm text-on-surface-variant mt-1">{{ __('Téléchargez une copie des données que MatchJuste détient sur votre compte : profil, entreprise, offres publiées, abonnements, notifications et vos fichiers, dans une archive ZIP. Confirmez votre mot de passe pour lancer le téléchargement.') }}</p>
             </div>
             <div class="p-6 md:p-8">
-              <a href="{{ route('profile.export-donnees') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-primary-container text-white text-sm font-bold rounded-xl hover:bg-primary transition-colors">
-                <span class="material-symbols-outlined text-lg">download</span> {{ __('Exporter mes données') }}
-              </a>
+              <form method="POST" action="{{ route('profile.export-donnees') }}" class="flex flex-col gap-4 sm:flex-row sm:items-end">
+                @csrf
+                <div class="flex-1">
+                  <label class="block text-sm font-semibold text-primary mb-1.5" for="export_password">{{ __('Mot de passe actuel') }}</label>
+                  <input type="password" id="export_password" name="password" class="w-full px-4 py-3 bg-white border border-outline-variant/30 rounded-xl text-sm text-primary focus:border-secondary-container/50 focus:ring-0" required>
+                  @error('password', 'dataExport')
+                    <p class="text-sm text-secondary-container mt-1">{{ $message }}</p>
+                  @enderror
+                </div>
+                <button type="submit" class="inline-flex items-center gap-2 px-6 py-3 bg-primary-container text-white text-sm font-bold rounded-xl hover:bg-primary transition-colors">
+                  <span class="material-symbols-outlined text-lg">download</span> {{ __('Exporter mes données') }}
+                </button>
+              </form>
+            </div>
+          </section>
+
+          <section id="suppression" class="card-glow border border-secondary-container/20 rounded-2xl overflow-hidden scroll-mt-32">
+            <div class="px-6 md:px-8 py-5 border-b border-secondary-container/10">
+              <h2 class="text-xl font-bold font-serif text-secondary-container">{{ __('Supprimer le compte') }}</h2>
+              <p class="text-sm text-on-surface-variant mt-1">{{ __('La suppression est immédiate et définitive : votre compte, votre entreprise, toutes vos offres publiées (et les candidatures reçues), vos fichiers, vos notifications et vos abonnements seront effacés sans possibilité de récupération. Un abonnement actif sera annulé sans remboursement automatique. Avant de supprimer votre compte, téléchargez les données que vous souhaitez conserver.') }}</p>
+            </div>
+            <div class="p-6 md:p-8">
+              <form method="POST" action="{{ route('profile.destroy') }}" class="flex flex-col gap-4 sm:flex-row sm:items-end">
+                @csrf
+                @method('DELETE')
+                <div class="flex-1">
+                  <label class="block text-sm font-semibold text-primary mb-1.5" for="delete_password">{{ __('Mot de passe actuel') }}</label>
+                  <input type="password" id="delete_password" name="password" class="w-full px-4 py-3 bg-white border border-outline-variant/30 rounded-xl text-sm text-primary focus:border-secondary-container/50 focus:ring-0" required>
+                  @error('password', 'userDeletion')
+                    <p class="text-sm text-secondary-container mt-1">{{ $message }}</p>
+                  @enderror
+                </div>
+                <button type="submit" class="px-6 py-3 bg-secondary-container text-white text-sm font-bold rounded-xl hover:bg-secondary transition-colors flex items-center justify-center gap-2">
+                  <span class="material-symbols-outlined text-lg">warning</span> {{ __('Supprimer le compte') }}
+                </button>
+              </form>
             </div>
           </section>
         </div>

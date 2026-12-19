@@ -5,10 +5,11 @@
         <x-brand-logo icon-class="w-5 h-auto" text-class="text-xs font-bold font-serif text-primary tracking-tight" />
       </a>
 
-      <nav class="flex items-center gap-3 shrink min-w-0">
+      <nav class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 shrink min-w-0">
         <a href="{{ route('policy') }}" class="hover:text-secondary-container transition-colors">{{ __('Confidentialite') }}</a>
         <a href="{{ route('cookies.policy') }}" class="hover:text-secondary-container transition-colors">{{ __('Cookies') }}</a>
         <a href="{{ route('terms') }}" class="hover:text-secondary-container transition-colors">{{ __('Conditions') }}</a>
+        <a href="{{ route('remboursement') }}" class="hover:text-secondary-container transition-colors">{{ __('Remboursement') }}</a>
         <a href="{{ route('contact') }}" class="hover:text-secondary-container transition-colors">{{ __('Contact') }}</a>
       </nav>
 

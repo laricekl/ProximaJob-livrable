@@ -97,6 +97,8 @@ class AuditJourneysTest extends TestCase
             'adresse' => '1 rue Audit',
             'password' => 'password',
             'password_confirmation' => 'password',
+            'age_attestation' => '1',
+            'terms' => '1',
         ]);
         $this->step($j, 'POST /register', $response);
         $user = User::where('email', 'parcours-candidat@example.com')->first();
@@ -184,6 +186,8 @@ class AuditJourneysTest extends TestCase
             'password_confirmation' => 'Password123!',
             'company_name' => 'Parcours Studio',
             'neq' => 'NEQ-99999',
+            'age_attestation' => '1',
+            'terms' => '1',
         ]);
         $this->step($j, 'POST /register.entreprise', $response);
         $user = User::where('email', 'parcours-entreprise2@example.com')->first();
@@ -302,7 +306,7 @@ class AuditJourneysTest extends TestCase
         $this->step($j, 'statut après souscription', (string) $subscription->status);
 
         // 2. Checkout (fausse passerelle) : redirection vers Stripe hébergé
-        $response = $this->actingAs($enterprise)->post(route('paiement.checkout', $subscription));
+        $response = $this->actingAs($enterprise)->post(route('paiement.checkout', $subscription), ['acceptation_conditions' => 1]);
         $this->step($j, 'POST checkout', $response);
         $response->assertRedirect('https://checkout.stripe.test/pay/cs_audit_123');
 

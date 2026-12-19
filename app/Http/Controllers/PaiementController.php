@@ -22,6 +22,14 @@ class PaiementController extends Controller
     {
         abort_unless($userAbonnement->user_id === Auth::id(), 403);
 
+        // Acceptation explicite des conditions de vente et de la politique
+        // de remboursement avant l'ouverture du paiement (audit légal).
+        $request->validate([
+            'acceptation_conditions' => ['accepted'],
+        ], [
+            'acceptation_conditions.accepted' => 'Vous devez accepter les conditions de vente et la politique de remboursement pour payer.',
+        ]);
+
         $plan = $userAbonnement->abonnement;
 
         if ($userAbonnement->status !== 'En attente' || ! $plan || (float) $plan->montant <= 0) {

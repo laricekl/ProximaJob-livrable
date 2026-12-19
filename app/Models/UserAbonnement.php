@@ -54,10 +54,14 @@ class UserAbonnement extends Model
         return 'Actif';
     }
 
+    /**
+     * Abonnement donnant accès maintenant : « Actif », ou « Annulé » en
+     * libre-service dont le terme déjà payé (date_fin) n'est pas atteint.
+     */
     public function scopeCurrent($query)
     {
         return $query
-            ->where('status', 'Actif')
+            ->whereIn('status', ['Actif', 'Annulé'])
             ->whereDate('date_debut', '<=', now())
             ->whereDate('date_fin', '>=', now());
     }

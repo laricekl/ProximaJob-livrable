@@ -17,7 +17,10 @@ class User extends Authenticatable
 
     // Champs posés uniquement par le code de confiance (forceFill) :
     // status, is_active, email_verified_at, two_factor_*, provider(_id),
-    // password_changed_at, last_login_at — jamais en mass assignment (G12).
+    // password_changed_at, last_login_at, et les consentements horodatés
+    // (terms_accepted_at, terms_version, newsletter_consent_at,
+    // auto_matching_consent_at, ai_processing_consent_at) — jamais en
+    // mass assignment (G12).
     protected $fillable = [
         'name',
         'prenom',
@@ -45,7 +48,12 @@ class User extends Authenticatable
         'updated_at' => 'datetime',
         'last_login_at' => 'datetime',
         'password_changed_at' => 'datetime',
+        'age_attested_at' => 'datetime',
         'is_active' => 'boolean',
+        'terms_accepted_at' => 'datetime',
+        'newsletter_consent_at' => 'datetime',
+        'auto_matching_consent_at' => 'datetime',
+        'ai_processing_consent_at' => 'datetime',
     ];
 
     public function hasProvider($provider)
@@ -102,8 +110,11 @@ class User extends Authenticatable
     {
         $normalizedNames = collect($names)->map(fn ($name) => mb_strtolower($name))->all();
 
+        // « Annulé » avec date_fin future = annulation en libre-service :
+        // l'accès est maintenu jusqu'au terme déjà payé (FAQ), il ne
+        // prend fin qu'à date_fin.
         return $this->abonnements()
-            ->wherePivot('status', 'Actif')
+            ->wherePivotIn('status', ['Actif', 'Annulé'])
             ->wherePivot('date_debut', '<=', now())
             ->wherePivot('date_fin', '>=', now())
             ->whereIn(\DB::raw('LOWER(abonnements.nom)'), $normalizedNames)
@@ -118,7 +129,7 @@ class User extends Authenticatable
         return $this->abonnements()
             ->where('date_debut', '<=', now())
             ->where('date_fin', '>=', now())
-            ->where('status', 'Actif')
+            ->whereIn('status', ['Actif', 'Annulé'])
             ->exists();
     }
 
@@ -127,7 +138,7 @@ class User extends Authenticatable
         return $query->whereHas('abonnements', function ($q) {
             $q->where('date_debut', '<=', now())
                 ->where('date_fin', '>=', now())
-                ->where('status', 'Actif');
+                ->whereIn('status', ['Actif', 'Annulé']);
         });
     }
 

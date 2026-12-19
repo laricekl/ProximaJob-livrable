@@ -26,7 +26,9 @@ class AutoMatchingGuardrailsTest extends TestCase
      */
     private function createEligiblePair(): array
     {
-        $candidate = $this->createCandidate();
+        // Opt-in matching automatique : sans lui, aucun candidat n'est
+        // éligible (défaut OFF, consentement Loi 25).
+        $candidate = $this->createCandidate(['auto_matching_consent_at' => now()]);
         CandidateSector::create([
             'candidate_id' => $candidate->id,
             'experience_years' => 3,
@@ -117,7 +119,7 @@ class AutoMatchingGuardrailsTest extends TestCase
         [$candidateA, $offer] = $this->createEligiblePair();
 
         // Second candidat, éligible à la même offre.
-        $candidateB = $this->createCandidate();
+        $candidateB = $this->createCandidate(['auto_matching_consent_at' => now()]);
         CandidateSector::create([
             'candidate_id' => $candidateB->id,
             'experience_years' => 3,

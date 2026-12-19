@@ -126,9 +126,8 @@
         </div>
 
         <div class="footer">
-            <p style="margin: 0 0 5px 0;"><strong>MatchJuste</strong></p>
             <p style="margin: 0 0 15px 0; color: #059669; font-weight: 500;">{{ __('La plateforme de recrutement de proximité') }}</p>
-            <p style="margin: 0;">&copy; {{ date('Y') }} MatchJuste. {{ __('Tous droits réservés.') }}</p>
+            @include('emails.partials.footer')
             <p style="margin: 5px 0 0 0; font-size: 12px; color: #9ca3af;">
                 {{ __('Cet email a été envoyé automatiquement, merci de ne pas y répondre directement.') }}
             </p>

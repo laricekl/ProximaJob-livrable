@@ -68,8 +68,16 @@
                         </button>
                       </form>
                     @endif
+                    @if ($userAbonnement->effective_status === 'Annulé' && $userAbonnement->date_fin && $userAbonnement->date_fin->isFuture())
+                      <p class="w-full text-sm text-on-surface-variant">{{ __('Abonnement annulé : il ne sera pas renouvelé. Votre accès reste actif jusqu’au') }} {{ $userAbonnement->date_fin->translatedFormat('d M Y') }}.</p>
+                    @endif
                     @if (in_array($userAbonnement->effective_status, ['Actif', 'En attente'], true))
-                      <form method="POST" action="{{ route('abonnements.cancel') }}" data-proxima-confirm="{{ __('Confirmer l’annulation de cet abonnement ?') }}" data-proxima-title="{{ __('Annuler l’abonnement') }}" data-proxima-confirm-label="{{ __('Annuler l’abonnement') }}" data-proxima-tone="danger">
+                      @php
+                        $cancelConfirm = $userAbonnement->effective_status === 'Actif'
+                          ? __('Annuler cet abonnement ? Il ne sera pas renouvelé et aucun remboursement automatique ne sera émis. Votre accès restera actif jusqu’au').' '.optional($userAbonnement->date_fin)->translatedFormat('d M Y').'.'
+                          : __('Annuler cette demande d’abonnement ? Elle n’a pas encore été activée et aucun remboursement automatique ne sera émis.');
+                      @endphp
+                      <form method="POST" action="{{ route('abonnements.cancel') }}" data-proxima-confirm="{{ $cancelConfirm }}" data-proxima-title="{{ __('Annuler l’abonnement') }}" data-proxima-confirm-label="{{ __('Annuler l’abonnement') }}" data-proxima-tone="danger">
                         @csrf
                         <button class="inline-flex items-center gap-2 px-5 py-2.5 border border-error/30 text-error-dark text-sm font-bold rounded-xl hover:bg-error-light transition-colors">
                           <span class="material-symbols-outlined text-lg">cancel</span> {{ __('Annuler l’abonnement') }}
@@ -99,13 +107,13 @@
                     <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Matching automatique') }}
                   </li>
                   <li class="flex items-center gap-2 text-sm text-on-surface-variant">
-                    <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Candidatures illimitées') }}
+                    <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Candidatures gratuites') }}
                   </li>
                   <li class="flex items-center gap-2 text-sm text-on-surface-variant">
-                    <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Support prioritaire') }}
+                    <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Suivi de vos candidatures') }}
                   </li>
                   <li class="flex items-center gap-2 text-sm text-on-surface-variant">
-                    <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Statistiques de profil') }}
+                    <span class="material-symbols-outlined text-success text-base">check_circle</span> {{ __('Score de compatibilité') }}
                   </li>
                 </ul>
               </div>
@@ -124,10 +132,10 @@
               <div class="w-16 h-16 mx-auto rounded-2xl bg-surface-container-low flex items-center justify-center mb-5">
                 <span class="material-symbols-outlined text-3xl text-outline">workspace_premium</span>
               </div>
-              <h2 class="text-xl font-bold font-serif text-primary mb-2">{{ __('Aucun abonnement actif') }}</h2>
-              <p class="text-on-surface-variant max-w-md mx-auto mb-6">{{ __('Souscrivez à un plan pour accéder aux CV personnalisés par IA, au matching automatique et à toutes les fonctionnalités premium.') }}</p>
-              <a href="{{ route('plan.abonnement') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-secondary-container text-white text-sm font-bold rounded-xl hover:bg-secondary transition-colors shadow-lg shadow-secondary-container/20">
-                <span class="material-symbols-outlined text-lg">rocket_launch</span> {{ __('Voir les plans') }}
+              <h2 class="text-xl font-bold font-serif text-primary mb-2">{{ __('Votre compte candidat est gratuit') }}</h2>
+              <p class="text-on-surface-variant max-w-md mx-auto mb-6">{{ __('Aucun forfait payant candidat n’est offert : créez votre profil, consultez les offres et postulez gratuitement.') }}</p>
+              <a href="{{ route('offres') }}" class="inline-flex items-center gap-2 px-6 py-3 bg-secondary-container text-white text-sm font-bold rounded-xl hover:bg-secondary transition-colors shadow-lg shadow-secondary-container/20">
+                <span class="material-symbols-outlined text-lg">work</span> {{ __('Découvrir les offres') }}
               </a>
             </div>
           </div>
@@ -140,13 +148,13 @@
             </div>
             <div class="rounded-xl bg-white border border-outline-variant/10 p-5 text-center">
               <span class="material-symbols-outlined text-2xl text-secondary-container mb-2">psychology</span>
-              <p class="text-sm font-semibold text-primary">{{ __('Matching intelligent') }}</p>
+              <p class="text-sm font-semibold text-primary">{{ __('Score de compatibilité') }}</p>
               <p class="text-xs text-on-surface-variant mt-1">{{ __('Trouvez les offres faites pour vous') }}</p>
             </div>
             <div class="rounded-xl bg-white border border-outline-variant/10 p-5 text-center">
               <span class="material-symbols-outlined text-2xl text-secondary-container mb-2">support_agent</span>
-              <p class="text-sm font-semibold text-primary">{{ __('Support prioritaire') }}</p>
-              <p class="text-xs text-on-surface-variant mt-1">{{ __('Assistance rapide et dédiée') }}</p>
+              <p class="text-sm font-semibold text-primary">{{ __('Suivi de vos candidatures') }}</p>
+              <p class="text-xs text-on-surface-variant mt-1">{{ __('Retrouvez le statut de chaque candidature envoyée') }}</p>
             </div>
           </div>
         @endif

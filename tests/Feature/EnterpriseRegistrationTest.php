@@ -26,6 +26,8 @@ class EnterpriseRegistrationTest extends TestCase
             'password_confirmation' => 'Password123!',
             'company_name' => 'Studio Horizon',
             'neq' => 'NEQ-12345',
+            'age_attestation' => '1',
+            'terms' => '1',
         ]);
 
         $response->assertRedirect(route('enterprise.verification.notice', absolute: false));

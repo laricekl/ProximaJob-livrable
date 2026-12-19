@@ -171,8 +171,15 @@ class SecurityBlockersTest extends TestCase
             'raw' => ['email_verified' => true],
         ]);
 
-        $this->withSession(['oauth_mode' => 'register', 'oauth_role' => 'candidat'])
-            ->get('/auth/google/callback');
+        // Acceptations recueillies avant la redirection OAuth (âge +
+        // conditions), conservées en session jusqu'au callback.
+        $this->withSession([
+            'oauth_mode' => 'register',
+            'oauth_role' => 'candidat',
+            'oauth_terms_accepted_at' => now()->toDateTimeString(),
+            'oauth_terms_version' => config('consentements.terms_version'),
+            'oauth_age_attested_at' => now()->toDateTimeString(),
+        ])->get('/auth/google/callback');
 
         $user = User::where('email', 'nouveau-social@example.com')->firstOrFail();
         $this->assertAuthenticatedAs($user);
@@ -239,6 +246,8 @@ class SecurityBlockersTest extends TestCase
             'password_confirmation' => 'Password123!',
             'company_name' => 'Studio Polyglotte',
             'neq' => 'NEQ-99999',
+            'age_attestation' => '1',
+            'terms' => '1',
             'logo' => $logo,
         ]);
 

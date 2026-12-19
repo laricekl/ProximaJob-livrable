@@ -274,6 +274,29 @@ class JobMatchingService
     }
 
     /**
+     * Résultats journalisables : compteurs seulement, jamais le détail
+     * des candidats (nom, courriel, CV) présent dans candidates_details.
+     */
+    private function loggableResults(array $results): array
+    {
+        unset($results['candidates_details']);
+
+        return $results;
+    }
+
+    /**
+     * Consentement distinct au traitement par IA (envoi du CV à
+     * DeepSeek/Gemini). Sans lui, aucun appel fournisseur : les
+     * générations retombent sur le traitement local.
+     */
+    private function hasAiProcessingConsent(int $userId): bool
+    {
+        return User::whereKey($userId)
+            ->whereNotNull('ai_processing_consent_at')
+            ->exists();
+    }
+
+    /**
      * Lance le processus de matching automatique
      */
     public function processAutoMatching(?int $candidateId = null, bool $dryRun = false): array
@@ -298,7 +321,7 @@ class JobMatchingService
                 $this->processOfferMatching($offerId, $results, $candidateId, $dryRun);
             });
 
-            Log::info('Auto-matching terminé', $results);
+            Log::info('Auto-matching terminé', $this->loggableResults($results));
             
         } catch (\Exception $e) {
             $results['errors'][] = $e->getMessage();
@@ -329,7 +352,7 @@ class JobMatchingService
         try {
             $this->processOfferMatching($offerId, $results, null, $dryRun);
 
-            Log::info('Auto-matching ciblé sur une offre terminé', $results);
+            Log::info('Auto-matching ciblé sur une offre terminé', $this->loggableResults($results));
         } catch (\Exception $e) {
             $results['errors'][] = $e->getMessage();
             Log::error('Erreur dans auto-matching ciblé', ['error' => $e->getMessage()]);
@@ -442,6 +465,11 @@ class JobMatchingService
                 'candidateSector',
                 'candidateSkills'
             ]);
+
+        // Opt-in obligatoire : seuls les candidats ayant consenti au
+        // matching automatique sont éligibles (défaut OFF). Vaut aussi
+        // pour un run ciblé sur un candidat précis.
+        $query->whereNotNull('auto_matching_consent_at');
 
         // Si un candidat spécifique est fourni, filtrer uniquement pour lui
         if ($candidateId) {
@@ -678,7 +706,7 @@ class JobMatchingService
             $options = $this->normalizeCvCustomizationOptions();
             $promptData['customization_options'] = $options;
             $baseData = $this->personalizeCVData($cvProfile, $offer);
-            $structuredData = $this->generateStructuredCVWithGemini($promptData);
+            $structuredData = $this->generateStructuredCVWithGemini($promptData, $candidateId);
             $personalizedData = $this->mergeStructuredCVData($baseData, $structuredData);
             $personalizedData['cv_options'] = $options;
             $personalizedData['cv_limits'] = $this->cvPageLimits($options['page_limit']);
@@ -970,9 +998,8 @@ class JobMatchingService
      */
  private function cleanGeminiResponse(string $html): string
 {
-    // Log le contenu brut avant nettoyage
+    // Journal : longueur seulement, jamais d'extrait de CV/lettre.
     Log::info('Contenu brut Gemini avant nettoyage', [
-        'preview' => substr($html, 0, 500),
         'longueur' => strlen($html)
     ]);
     
@@ -984,9 +1011,7 @@ class JobMatchingService
     $html = preg_replace('/^.*?<html/is', '<html', $html);
     $html = preg_replace('/^.*?<\!DOCTYPE/is', '<!DOCTYPE', $html);
     
-    // Log après nettoyage
     Log::info('Contenu Gemini après nettoyage', [
-        'preview' => substr($html, 0, 500),
         'longueur' => strlen($html)
     ]);
     
@@ -1068,7 +1093,7 @@ private function normalizePromptList(array|string|null $value): array
             // CORRECTION : Passer les IDs au lieu des objets
             $promptData = $this->preparePromptDataForGemini($cvProfile->id, $offer->id);
             $baseData = $this->personalizeCVData($cvProfile, $offer);
-            $structuredData = $this->generateStructuredCVWithGemini($promptData);
+            $structuredData = $this->generateStructuredCVWithGemini($promptData, $candidateId);
             $personalizedData = $this->mergeStructuredCVData($baseData, $structuredData);
 
             return [
@@ -1173,14 +1198,19 @@ private function normalizePromptList(array|string|null $value): array
         return " " . $offer->titre;
     }
 
-    private function generateStructuredCVWithGemini(array $promptData): ?array
+    private function generateStructuredCVWithGemini(array $promptData, ?int $candidateId = null): ?array
     {
+        // Sans consentement IA distinct, aucun envoi au fournisseur.
+        if ($candidateId === null || ! $this->hasAiProcessingConsent($candidateId)) {
+            return null;
+        }
+
         try {
             $prompt = $this->buildStructuredCVPrompt($promptData);
 
             Log::info('Envoi prompt Gemini structure CV', [
                 'longueur' => strlen($prompt),
-                'candidate' => $promptData['candidate']['personal_info']['prenom'].' '.$promptData['candidate']['personal_info']['nom'],
+                'candidate_id' => $candidateId,
             ]);
 
             $response = Prism::text()
@@ -1398,7 +1428,7 @@ private function normalizePromptList(array|string|null $value): array
             $promptData['customization_options'] = $options;
 
             $baseData = $this->personalizeCVData($cvProfile, $virtualOffer);
-            $structuredData = $this->generateStructuredCVWithGemini($promptData);
+            $structuredData = $this->generateStructuredCVWithGemini($promptData, $userId);
             $personalizedData = $this->mergeStructuredCVData($baseData, $structuredData);
             $personalizedData['cv_options'] = $options;
             $personalizedData['cv_limits'] = $this->cvPageLimits($options['page_limit']);
@@ -1437,7 +1467,6 @@ private function normalizePromptList(array|string|null $value): array
             // Log de l'activité
             Log::info('CV personnalisé généré manuellement', [
                 'user_id' => $userId,
-                'offer_title' => $virtualOffer->titre,
                 'filename' => $filename
             ]);
 
@@ -1483,9 +1512,27 @@ private function generateCoverLetter(int $candidateId, int $offerId): ?string
         // Charger l'offre avec l'entreprise
         $offer = Offre::with(['entreprise'])->findOrFail($offerId);
         
+        // Sans consentement IA distinct, aucun envoi au fournisseur :
+        // lettre de base générée localement.
+        if (! $this->hasAiProcessingConsent($candidateId)) {
+            $coverLetterContent = $this->generateBasicCoverLetter($cvProfile, $offer);
+            $pdf = PDF::loadHTML($coverLetterContent)
+                ->setPaper('a4')
+                ->setOption('dpi', 150);
+            $filename = 'lettre_motivation_' . \Illuminate\Support\Str::uuid()->toString() . '.pdf';
+            $filePath = 'cover-letters/' . $filename;
+            Storage::disk('private')->put($filePath, $pdf->output());
+            Log::info('Lettre de motivation générée localement (sans consentement IA)', [
+                'candidate_id' => $candidateId,
+                'response_length' => strlen($coverLetterContent),
+            ]);
+
+            return $filePath;
+        }
+
         // Construire le prompt pour la lettre de motivation avec toutes les informations
         $prompt = $this->buildCoverLetterPrompt($cvProfile, $offer);
-        
+
         // Appeler Gemini
         $response = Prism::text()
             ->using(Provider::Gemini, 'gemini-2.5-flash')
@@ -1528,7 +1575,6 @@ private function generateCoverLetter(int $candidateId, int $offerId): ?string
         Log::error('Erreur génération lettre de motivation', [
             'candidate_id' => $candidateId,
             'error' => $e->getMessage(),
-            'trace' => $e->getTraceAsString()
         ]);
         return null;
     }

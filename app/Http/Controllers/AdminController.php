@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AccountDeletionService;
 use App\Support\LikeSearch;
 
 use App\Support\PrivateDocuments;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
@@ -617,12 +619,17 @@ class AdminController extends Controller
                 ->withErrors($validator)->withInput();
         }
 
-        $recipients = User::query()->whereNotNull('email');
+        // LCAP : envoi seulement aux comptes ayant donné un consentement
+        // exprès à l'infolettre (newsletter_consent_at non nul), quelle
+        // que soit l'audience choisie. Le rôle ne vaut pas consentement.
+        $recipients = User::query()
+            ->whereNotNull('email')
+            ->whereNotNull('newsletter_consent_at');
         match ($request->audience) {
             'candidats' => $recipients->role('candidat'),
             'entreprises' => $recipients->role('entreprise'),
             'premium' => $recipients->whereHas('abonnements', fn ($query) => $query
-                ->where('user_abonnements.status', 'Actif')
+                ->whereIn('user_abonnements.status', ['Actif', 'Annulé'])
                 ->where('user_abonnements.date_fin', '>=', now())),
             default => null,
         };
@@ -643,7 +650,11 @@ class AdminController extends Controller
                 $recipients->select(['id', 'email'])->chunkById(200, function ($users) use ($request) {
                     foreach ($users as $recipient) {
                         Mail::to($recipient->email)->queue(
-                            new NewsletterCampaignMail($request->sujet, $request->contenu)
+                            new NewsletterCampaignMail(
+                                $request->sujet,
+                                $request->contenu,
+                                URL::signedRoute('newsletter.unsubscribe', ['user' => $recipient->id]),
+                            )
                         );
                     }
                 });
@@ -1371,11 +1382,10 @@ class AdminController extends Controller
             // Sauvegarder les informations pour le message de retour
             $userName = $userToDelete->name.' '.$userToDelete->prenom;
 
-            // Supprimer les fichiers associés
-            $this->deleteUserFiles($userToDelete);
-
-            // Supprimer l'utilisateur
-            $userToDelete->delete();
+            // Suppression exhaustive et définitive, même traitement que
+            // la suppression par l'utilisateur lui-même (données,
+            // fichiers, sessions, jetons, rôles).
+            app(AccountDeletionService::class)->delete($userToDelete);
 
             // Log de l'action (optionnel)
             \Log::info('Utilisateur supprimé', [
@@ -1413,32 +1423,6 @@ class AdminController extends Controller
                 'success' => false,
                 'message' => 'Une erreur est survenue lors de la suppression.',
             ], 500);
-        }
-    }
-
-    /**
-     * Supprimer les fichiers associés à un utilisateur
-     */
-    private function deleteUserFiles(User $user)
-    {
-        // Supprimer la photo de profil
-        if ($user->profile_photo_path && Storage::disk('public')->exists('assets/images/user_pdp/'.$user->profile_photo_path)) {
-            Storage::disk('public')->delete('assets/images/user_pdp/'.$user->profile_photo_path);
-        }
-
-        // Si c'est une entreprise, supprimer les fichiers d'entreprise
-        if ($user->hasRole('entreprise') && $user->entreprise) {
-            $entreprise = $user->entreprise;
-
-            // Supprimer le logo
-            if ($entreprise->logo && Storage::disk('public')->exists('assets/images/company_logos/'.$entreprise->logo)) {
-                Storage::disk('public')->delete('assets/images/company_logos/'.$entreprise->logo);
-            }
-
-            // Supprimer l'extrait RCCM
-            if ($entreprise->extrait_rccm && Storage::disk('public')->exists('assets/documents/rccm/'.$entreprise->extrait_rccm)) {
-                Storage::disk('public')->delete('assets/documents/rccm/'.$entreprise->extrait_rccm);
-            }
         }
     }
 

@@ -46,9 +46,9 @@
         </p>
 
         <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #eee;">
-            <p style="color: #999; font-size: 12px; margin: 0;">
-                © {{ date('Y') }} MatchJuste. {{ __('Tous droits réservés.') }}
-            </p>
+            <div style="color: #999; font-size: 12px;">
+                @include('emails.partials.footer')
+            </div>
         </div>
     </div>
 </body>
