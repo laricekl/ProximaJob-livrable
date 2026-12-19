@@ -218,40 +218,6 @@ class AuthenticatedSessionController extends Controller
         }
     }
 
-    public function appstore(LoginRequest $request)
-    {
-        $request->authenticate();
-        $request->session()->regenerate();
-
-        $user = Auth::user();
-
-        /* $redirectRoute = $user->hasRole('admin') ? 'admin.dashboard' :
-                         ($user->hasRole('entreprise') ? 'entreprise.dashboard' : 'user.home');*/
-        $redirectRoute = ($user->hasRole('admin') || $user->hasRole('Marketing'))
-           ? 'admin.dashboard'
-           : ($user->hasRole('entreprise')
-               ? 'offres.publies'
-               : 'user.home');
-
-        // Si c'est une requête AJAX, retourner une réponse JSON
-        if ($request->expectsJson() || $request->is('api/*')) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Connexion réussie',
-                'redirect' => route($redirectRoute),
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'roles' => $user->getRoleNames(),
-                ],
-            ]);
-        }
-
-        // Redirection normale pour les requêtes non-AJAX
-        return redirect()->route($redirectRoute);
-    }
-
     /**
      * Destroy an authenticated session.
      */

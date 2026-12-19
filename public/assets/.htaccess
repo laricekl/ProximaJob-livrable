@@ -1,0 +1,7 @@
+# Fichiers téléversés : jamais d'exécution ni de rendu HTML/JS,
+# même si un fichier malveillant y atterrissait.
+<FilesMatch "\.(php|phtml|php\d|phar|cgi|pl|asp|aspx|jsp|shtml|html|htm|js|svg)$">
+    Require all denied
+</FilesMatch>
+Options -ExecCGI -Indexes
+php_admin_flag engine off

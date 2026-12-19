@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PrivateDocuments;
+use App\Support\SafeUpload;
+
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -561,62 +564,22 @@ public function update(Request $request)
                 }
             }
 
-            $fileName = 'user-'.$user->id.'-'.time().'.'.$request->file('profile_photo')->getClientOriginalExtension();
+            $fileName = 'user-'.$user->id.'-'.Str::uuid()->toString().'.'.SafeUpload::extension($request->file('profile_photo'), ['jpg', 'png', 'gif']);
             $request->file('profile_photo')->move($uploadPath, $fileName);
             $validated['profile_photo_path'] = $fileName;
         }
 
-        // CORRECTION: Stockage du CV dans le dossier public pour accès direct
+        // CV : document personnel, disque privé (jamais d'accès direct par URL)
         if ($request->hasFile('cv')) {
-            $uploadPath = public_path('assets/cvs');
-            
-            // Créer le dossier s'il n'existe pas
-            if (!File::exists($uploadPath)) {
-                File::makeDirectory($uploadPath, 0755, true);
-            }
-            
-            // Supprimer l'ancien CV s'il existe
-            if ($user->cv) {
-                // Nouveau système (privé)
-                if (Str::startsWith($user->cv, 'private/')) {
-                    try {
-                        Storage::delete($user->cv);
-                    } catch (\Exception $e) {
-                        Log::warning('Impossible de supprimer l\'ancien CV privé', [
-                            'user_id' => $user->id,
-                            'old_cv' => $user->cv,
-                            'error' => $e->getMessage()
-                        ]);
-                    }
-                } 
-                // Ancien système (public) - mais pas les chemins temporaires
-                else if (!Str::startsWith($user->cv, '/tmp/')) {
-                    $oldcv = Str::startsWith($user->cv, 'assets/cvs/')
-                        ? public_path($user->cv)
-                        : public_path('assets/cvs/'.$user->cv);
-                    if (File::exists($oldcv)) {
-                        File::delete($oldcv);
-                    }
-                }
+            if ($user->cv && ! Str::startsWith($user->cv, '/tmp/')) {
+                PrivateDocuments::delete($user->cv);
             }
 
-            // Générer un nom de fichier unique
-            $uniqueId = Str::uuid()->toString();
-            $extension = $request->file('cv')->getClientOriginalExtension();
-            $cvFileName = "cv_user_{$user->id}_{$uniqueId}.{$extension}";
-            
-            // Déplacer le fichier vers le dossier public
-            if (!$request->file('cv')->move($uploadPath, $cvFileName)) {
-                throw new \Exception('Impossible de déplacer le fichier CV');
-            }
-            
-            Log::info('CV uploadé avec succès', [
-                'user_id' => $user->id,
-                'fileName' => $cvFileName,
-                'fullPath' => $uploadPath . '/' . $cvFileName
-            ]);
+            $cvFile = $request->file('cv');
+            $cvFileName = SafeUpload::filename($cvFile, ['pdf', 'doc', 'docx'], 'cv_user_'.$user->id.'_');
+            $cvFile->storeAs('assets/cvs', $cvFileName, PrivateDocuments::disk());
         }
-        
+
         // Retirer le fichier CV des données validées pour éviter l'écrasement
         unset($validated['cv']);
         

@@ -26,9 +26,13 @@ class DataSeeder extends Seeder
         $diplomes = $this->seedDiplomes();
         $this->seedAbonnements();
 
-        $entreprises = $this->seedEntreprises();
-        $this->seedCandidates($sectors, $diplomes);
-        $this->seedOffers($entreprises, $categories, $types, $sectors);
+        // Entreprises/candidats/offres fictifs (comptes au mot de passe connu) :
+        // jamais en production. Les données de référence ci-dessus y restent.
+        if (config('app.env') !== 'production') {
+            $entreprises = $this->seedEntreprises();
+            $this->seedCandidates($sectors, $diplomes);
+            $this->seedOffers($entreprises, $categories, $types, $sectors);
+        }
     }
 
     private function seedCategories(): array

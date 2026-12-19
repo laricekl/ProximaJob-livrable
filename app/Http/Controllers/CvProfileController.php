@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PrivateDocuments;
+use App\Support\SafeUpload;
+
 use App\Models\CvProfile;
 use App\Models\CvFormation;
 use App\Models\CvCompetence;
@@ -540,8 +543,8 @@ public function update(Request $request, $id)
         $file = $request->file('cv');
         $path = $file->storeAs(
             'cvs-source',
-            'source_' . $user->id . '_' . time() . '.' . $file->getClientOriginalExtension(),
-            'public'
+            SafeUpload::filename($file, ['pdf', 'doc', 'docx', 'txt'], 'source_'.$user->id.'_'),
+            PrivateDocuments::disk()
         );
 
         // Stocker le chemin dans le champ cv de l'utilisateur pour référence
@@ -571,9 +574,9 @@ public function update(Request $request, $id)
             ], 400);
         }
 
-        $fullPath = storage_path('app/public/' . $user->cv);
+        $fullPath = PrivateDocuments::resolve($user->cv);
 
-        if (!file_exists($fullPath)) {
+        if (! $fullPath || ! file_exists($fullPath)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Le fichier CV source est introuvable.',

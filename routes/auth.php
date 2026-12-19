@@ -22,11 +22,6 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
-    Route::get('appli.login', [AuthenticatedSessionController::class, 'create'])
-        ->name('appli.login'); 
-    Route::post('appli.login', [AuthenticatedSessionController::class, 'appstore']);
-
-
     //Entreprise Auth
     Route::get('entreprise/register', [RegisteredUserController::class, 'entreprisecreate'])
             ->name('entreprise.register');

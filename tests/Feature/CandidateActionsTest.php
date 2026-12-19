@@ -484,7 +484,7 @@ class CandidateActionsTest extends TestCase
 
     public function test_candidate_can_generate_preview_and_download_a_personalized_cv_without_gemini(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
 
         $candidate = $this->createCandidate([
             'email' => 'cv-fallback@example.com',
@@ -528,7 +528,7 @@ class CandidateActionsTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHas('success', 'CV personnalisé généré avec succès !');
 
-        $files = Storage::disk('public')->files('personalized-cvs');
+        $files = Storage::disk('private')->files('personalized-cvs');
 
         $this->assertCount(1, $files);
         $this->assertStringEndsWith('.pdf', $files[0]);
@@ -568,7 +568,7 @@ class CandidateActionsTest extends TestCase
 
     public function test_candidate_can_generate_distinct_files_with_each_cv_template(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
 
         $candidate = $this->createCandidate(['email' => 'cv-formats@example.com']);
         $cvProfile = CvProfile::create([
@@ -630,7 +630,7 @@ class CandidateActionsTest extends TestCase
         }
 
         $this->assertCount(count($templates), array_unique($paths));
-        $this->assertCount(count($templates), Storage::disk('public')->files('personalized-cvs'));
+        $this->assertCount(count($templates), Storage::disk('private')->files('personalized-cvs'));
     }
 
     public function test_candidate_cv_personalization_form_can_prefill_from_offer(): void
@@ -784,7 +784,7 @@ class CandidateActionsTest extends TestCase
 
     public function test_candidate_can_upload_source_cv_from_cv_builder(): void
     {
-        Storage::fake('public');
+        Storage::fake('private');
 
         $candidate = $this->createCandidate();
 
@@ -802,7 +802,7 @@ class CandidateActionsTest extends TestCase
 
         $this->assertNotNull($candidate->cv);
         $this->assertStringStartsWith('cvs-source/source_'.$candidate->id.'_', $candidate->cv);
-        Storage::disk('public')->assertExists($candidate->cv);
+        Storage::disk('private')->assertExists($candidate->cv);
     }
 
     public function test_candidate_without_cv_profile_is_redirected_to_builder_before_cv_personalization(): void

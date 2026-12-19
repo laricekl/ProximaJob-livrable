@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PrivateDocuments;
+use App\Support\SafeUpload;
+
 use App\Mail\EntrepriseValidated;
 use App\Mail\NewsletterCampaignMail;
 use App\Models\Abonnement;
@@ -939,7 +942,7 @@ class AdminController extends Controller
             // Gérer la photo de profil
             if ($request->hasFile('profile_photo')) {
                 $photo = $request->file('profile_photo');
-                $photoName = time().'_'.$user->id.'.'.$photo->getClientOriginalExtension();
+                $photoName = SafeUpload::filename($photo, ['jpg', 'png', 'gif'], $user->id.'_');
                 $photo->move(public_path('assets/images/user_pdp'), $photoName);
                 $user->update(['profile_photo_path' => $photoName]);
             }
@@ -959,7 +962,7 @@ class AdminController extends Controller
                 // Gérer le logo
                 if ($request->hasFile('logo')) {
                     $logo = $request->file('logo');
-                    $logoName = time().'_'.$user->id.'_logo.'.$logo->getClientOriginalExtension();
+                    $logoName = SafeUpload::filename($logo, ['jpg', 'png', 'gif'], $user->id.'_logo_');
                     $logo->move(public_path('assets/images/company_logos'), $logoName);
                     $entrepriseData['logo'] = $logoName;
                 }
@@ -967,8 +970,8 @@ class AdminController extends Controller
                 // Gérer l'extrait RCCM
                 if ($request->hasFile('extrait_rccm')) {
                     $extrait = $request->file('extrait_rccm');
-                    $extraitName = time().'_'.$user->id.'_extrait.'.$extrait->getClientOriginalExtension();
-                    $extrait->move(public_path('assets/documents/rccm'), $extraitName);
+                    $extraitName = SafeUpload::filename($extrait, ['pdf', 'doc', 'docx'], $user->id.'_extrait_');
+                    $extrait->storeAs('assets/documents/rccm', $extraitName, PrivateDocuments::disk());
                     $entrepriseData['extrait_rccm'] = $extraitName;
                 }
 
@@ -1217,7 +1220,7 @@ class AdminController extends Controller
 
                 // Uploader la nouvelle photo
                 $photo = $request->file('profile_photo');
-                $photoName = time().'_'.uniqid().'.'.$photo->getClientOriginalExtension();
+                $photoName = SafeUpload::filename($photo, ['jpg', 'png', 'gif']);
                 $photo->move(public_path('assets/images/user_pdp'), $photoName);
                 $userData['profile_photo_path'] = $photoName;
             }
@@ -1251,7 +1254,7 @@ class AdminController extends Controller
                     }
 
                     $logo = $request->file('logo');
-                    $logoName = time().'_'.uniqid().'.'.$logo->getClientOriginalExtension();
+                    $logoName = SafeUpload::filename($logo, ['jpg', 'png', 'gif'], 'logo_');
                     $logo->move(public_path('assets/images/company_logos'), $logoName);
                     $entrepriseData['logo'] = $logoName;
                 }
@@ -1260,15 +1263,12 @@ class AdminController extends Controller
                 if ($request->hasFile('extrait_rccm')) {
                     // Supprimer l'ancien fichier si il existe
                     if ($entreprise && $entreprise->extrait_rccm) {
-                        $oldFilePath = public_path('assets/documents/rccm/'.$entreprise->extrait_rccm);
-                        if (file_exists($oldFilePath)) {
-                            unlink($oldFilePath);
-                        }
+                        PrivateDocuments::delete('assets/documents/rccm/'.$entreprise->extrait_rccm);
                     }
 
                     $file = $request->file('extrait_rccm');
-                    $fileName = time().'_'.uniqid().'.'.$file->getClientOriginalExtension();
-                    $file->move(public_path('assets/documents/rccm'), $fileName);
+                    $fileName = SafeUpload::filename($file, ['pdf', 'doc', 'docx'], 'extrait_');
+                    $file->storeAs('assets/documents/rccm', $fileName, PrivateDocuments::disk());
                     $entrepriseData['extrait_rccm'] = $fileName;
                 }
 
@@ -1290,10 +1290,7 @@ class AdminController extends Controller
                         }
                     }
                     if ($user->entreprise->extrait_rccm) {
-                        $filePath = public_path('assets/documents/rccm/'.$user->entreprise->extrait_rccm);
-                        if (file_exists($filePath)) {
-                            unlink($filePath);
-                        }
+                        PrivateDocuments::delete('assets/documents/rccm/'.$user->entreprise->extrait_rccm);
                     }
                     $user->entreprise->delete();
                 }
