@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\LikeSearch;
+
 use App\Http\Controllers\Controller;
 use App\Models\Diplome;
 use Illuminate\Http\Request;
@@ -16,7 +18,7 @@ class DiplomeController extends Controller
 
         $diplomes = Diplome::query()
             ->withCount('offres')
-            ->when($search, fn ($q) => $q->where('nom_diplome', 'LIKE', '%'.$search.'%')->orWhere('sigle', 'LIKE', '%'.$search.'%'))
+            ->when($search, fn ($q) => $q->where('nom_diplome', 'LIKE', LikeSearch::contains($search))->orWhere('sigle', 'LIKE', LikeSearch::contains($search)))
             ->when($niveau, fn ($q) => $q->where('niveau_education', $niveau))
             ->orderBy('niveau_education')->orderBy('nom_diplome')
             ->paginate(20)

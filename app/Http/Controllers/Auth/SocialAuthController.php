@@ -101,13 +101,16 @@ class SocialAuthController extends Controller
         $user = User::create([
             'name' => $socialUser->getName(),
             'email' => $socialUser->getEmail(),
-            'role' => $role,
-            'provider' => $provider,
-            'provider_id' => (string) $socialUser->getId(),
             'avatar' => $socialUser->getAvatar(),
-            'email_verified_at' => $this->emailVerifiedByProvider($socialUser, $provider) ? now() : null,
             'password' => Hash::make(Str::random(64)),
         ]);
+        // Champs protégés (hors $fillable) : liaison fournisseur et
+        // vérification du courriel posées par le code de confiance.
+        $user->forceFill([
+            'provider' => $provider,
+            'provider_id' => (string) $socialUser->getId(),
+            'email_verified_at' => $this->emailVerifiedByProvider($socialUser, $provider) ? now() : null,
+        ])->save();
         $user->syncRoles(['candidat']);
 
         Auth::login($user);

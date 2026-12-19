@@ -74,8 +74,11 @@ class VerifyEmailController extends Controller
 
  public function verify($token)
 { 
-    // Vérifier si le token existe et est valide
-    $verification = EmailVerification::where('token', $token)
+    // G3 : les tokens sont stockés hachés (SHA-256) ; on compare le
+    // hachage du token reçu. Les anciens liens en clair en circulation
+    // avant ce correctif ne fonctionneront plus (validité 24 h, un
+    // nouveau lien peut être demandé via le renvoi de vérification).
+    $verification = EmailVerification::where('token', hash('sha256', (string) $token))
         ->where('created_at', '>', now()->subHours(24)) // Token valide 24h
         ->first();
 
@@ -102,36 +105,72 @@ class VerifyEmailController extends Controller
 
     // SI C'EST UN CANDIDAT
     if ($user->hasRole('candidat')) {
-        // Vérifier l'email et activer le compte
-        $user->update([
-            'email_verified_at' => now(),
-            'status' => 'Actif',
-            'is_active' => true
-        ]);
+        // Vérifier l'email. N'activer le compte que s'il n'est pas dans
+        // un état bloqué (ex. suspendu) : une re-vérification après
+        // changement d'adresse (G11) ne doit pas réactiver un compte
+        // suspendu par l'administration.
+        $updates = ['email_verified_at' => now()];
+        if (in_array($user->status, [null, '', 'Actif', 'email_verification_pending'], true)) {
+            $updates['status'] = 'Actif';
+            $updates['is_active'] = true;
+        }
+        $user->forceFill($updates)->save();
 
-        // Connecter l'utilisateur automatiquement
-        Auth::login($user);
-        
         // Supprimer le token utilisé
         $verification->delete();
-        
-        // Rediriger vers la page d'accueil (connecté)
-        return redirect()->route('welcome');
+
+        // G4 : ne plus connecter automatiquement qui clique le lien.
+        // Si la session courante est déjà celle de cet utilisateur
+        // (changement d'adresse), on la conserve ; si c'est celle d'un
+        // autre compte, on la ferme avant de renvoyer vers le login.
+        if (Auth::check() && Auth::id() === $user->id) {
+            return redirect()->route('welcome')
+                ->with('success', 'Votre adresse courriel est vérifiée.');
+        }
+        if (Auth::check()) {
+            Auth::logout();
+        }
+
+        return redirect()->route('login')
+            ->with('success', 'Votre adresse courriel est vérifiée. Connectez-vous avec vos identifiants.');
     }
     
     // SINON (C'EST UNE ENTREPRISE)
 
+    $entreprise = Entreprise::where('user_id', $user->id)->first();
+
+    // G11 : seule la première vérification (inscription) passe le compte
+    // en attente de validation admin. Une re-vérification après
+    // changement d'adresse ne rétrograde pas une entreprise déjà
+    // approuvée et ne re-notifie pas les administrateurs.
+    $premiereVerification = $user->status === 'email_verification_pending';
+
+    if (! $premiereVerification) {
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $verification->delete();
+
+        if (Auth::check() && Auth::id() === $user->id) {
+            return redirect()->route('welcome')
+                ->with('success', 'Votre adresse courriel est vérifiée.');
+        }
+        if (Auth::check()) {
+            Auth::logout();
+        }
+
+        return redirect()->route('login')
+            ->with('success', 'Votre adresse courriel est vérifiée. Connectez-vous avec vos identifiants.');
+    }
+
     // Vérifier l'email pour l'entreprise (reste en attente de validation admin)
-    $user->update([
+    $user->forceFill([
         'email_verified_at' => now(),
         'status' => 'pending',
         'is_active' => true
-    ]);
+    ])->save();
 
     // Mettre à jour l'entreprise
-    $entreprise = Entreprise::where('user_id', $user->id)->first();
     if ($entreprise) {
-        $entreprise->update(['status' => 'pending']);
+        $entreprise->forceFill(['status' => 'pending'])->save();
     }
 
     // Supprimer le token utilisé
@@ -181,16 +220,23 @@ class VerifyEmailController extends Controller
             // Supprimer l'ancien token s'il existe
             EmailVerification::where('email', $user->email)->delete();
 
-            // Créer un nouveau token
+            // Créer un nouveau token (G3 : hachage SHA-256 en base,
+            // token en clair uniquement dans le courriel)
             $token = Str::random(60);
-            
+
             EmailVerification::create([
                 'email' => $user->email,
-                'token' => $token,
+                'token' => hash('sha256', $token),
                 'created_at' => now()
             ]);
 
-            Mail::to($user->email)->send(new EmailVerificationMail($token, $user));
+            try {
+                Mail::to($user->email)->send(new EmailVerificationMail($token, $user));
+            } catch (\Throwable $e) {
+                \Log::warning('Renvoi du courriel de vérification échoué', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
 
         }
 

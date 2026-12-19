@@ -28,6 +28,10 @@ class AuditFakeGateway implements PaymentGateway
         'session_id' => 'cs_audit_123',
         'payment_intent' => 'pi_audit_123',
         'user_abonnement_id' => null,
+        // G9 : le webhook contrôle statut/montant/devise avant activation.
+        'payment_status' => 'paid',
+        'amount_total' => 39900,
+        'currency' => 'cad',
     ];
 
     public function createCheckoutSession(UserAbonnement $subscription): array
@@ -167,7 +171,9 @@ class AuditJourneysTest extends TestCase
     {
         $j = 'entreprise';
 
-        // 1. Inscription entreprise
+        // 1. Inscription entreprise (Mail::fake pour récupérer le token
+        // en clair : G3, seul son hachage SHA-256 est en base)
+        Mail::fake();
         $response = $this->post(route('register.entreprise'), [
             'name' => 'Martin',
             'prenom' => 'Claire',
@@ -186,7 +192,7 @@ class AuditJourneysTest extends TestCase
         $this->step($j, 'statut entreprise après inscription', (string) ($entreprise?->status), 'validation admin requise si pending');
 
         // 2. Vérification du courriel par le lien à jeton personnalisé reçu par courriel
-        $token = \App\Models\EmailVerification::where('email', $user->email)->latest('id')->value('token');
+        $token = Mail::sent(\App\Mail\EmailVerificationMail::class)->first()?->token;
         $this->step($j, 'jeton de vérification créé ?', $token ? 'oui' : 'non');
         $response = $this->get('/verify-email/'.$token);
         $this->step($j, 'GET /verify-email/{jeton} (invité)', $response);

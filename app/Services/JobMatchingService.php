@@ -602,7 +602,7 @@ class JobMatchingService
         ]);
             
         // Créer la postulation
-        $postulation = Postulation::create([
+        $postulation = tap(new Postulation)->forceFill([
                 'user_id' => $candidateId,
                 'offre_id' => $offerId,
                 'match_score' => $matchScore,
@@ -614,6 +614,7 @@ class JobMatchingService
                 'algorithm_version' => '4.0',
                 'match_details' => $matchDetails
             ]);
+        $postulation->save();
 
         // Notification pour le CANDIDAT
         Notification::create([

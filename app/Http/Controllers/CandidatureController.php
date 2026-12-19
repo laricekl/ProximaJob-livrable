@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
+
 use App\Support\PrivateDocuments;
 use App\Support\SafeUpload;
 
@@ -111,15 +113,15 @@ class CandidatureController extends Controller
                 }
 
                 // Mettre à jour la candidature existante
-                $existingCandidature->update([
+                $existingCandidature->forceFill([
                     'cv' => $cvPath,
                     'lettre_motivation' => $motivationPath,
                     'status' => 'en_attente',
                     'autopostulation' => (bool) $generatedCv,
-                ]);
+                ])->save();
                 $candidature = $existingCandidature;
             } else {
-                $candidature = Postulation::create([
+                $candidature = tap(new Postulation)->forceFill([
                     'user_id' => $userId,
                     'offre_id' => $offreId,
                     'cv' => $cvPath,
@@ -128,6 +130,7 @@ class CandidatureController extends Controller
                     'autopostulation' => (bool) $generatedCv,
                     'application_date' => now(),
                 ]);
+                $candidature->save();
             }
 
             // Gestion des documents supplémentaires
@@ -230,13 +233,6 @@ class CandidatureController extends Controller
         $file->storeAs("assets/cvs/{$path}", $filename, PrivateDocuments::disk());
 
         return $relative;
-    }
-
-    public function checkEmail(Request $request)
-    {
-        $exists = User::where('email', $request->email)->exists();
-
-        return response()->json(['exists' => $exists]);
     }
 
     public function previewCV($candidatureId)
@@ -548,7 +544,7 @@ private function servePublicFile($filePath, $candidature)
         // Filtre supplémentaire par nom de candidat
         if ($search = request('search')) {
             $query->whereHas('user', function($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%");
+                $q->where('name', 'like', LikeSearch::contains($search));
             });
         }
 
@@ -603,10 +599,10 @@ private function servePublicFile($filePath, $candidature)
             $query->where(function ($candidateQuery) use ($search) {
                 $candidateQuery
                     ->whereHas('user', fn ($userQuery) => $userQuery
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('prenom', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%"))
-                    ->orWhereHas('offre', fn ($offerQuery) => $offerQuery->where('titre', 'like', "%{$search}%"));
+                        ->where('name', 'like', LikeSearch::contains($search))
+                        ->orWhere('prenom', 'like', LikeSearch::contains($search))
+                        ->orWhere('email', 'like', LikeSearch::contains($search)))
+                    ->orWhereHas('offre', fn ($offerQuery) => $offerQuery->where('titre', 'like', LikeSearch::contains($search)));
             });
         }
 
@@ -642,7 +638,7 @@ private function servePublicFile($filePath, $candidature)
                 ->with(['user', 'offre']) 
                 ->findOrFail($id);
 
-            $postulation->update($validated);
+            $postulation->forceFill($validated)->save(); // status validé, hors fillable (G12)
 
             // Notification interne au candidat (un seul bloc : l'ancien code
             // dupliquait exactement le même envoi dans un if/else sur

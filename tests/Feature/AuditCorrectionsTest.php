@@ -122,9 +122,10 @@ class AuditCorrectionsTest extends TestCase
             'status' => 'Actif',
         ]);
         $candidate->syncRoles(['candidat']);
+        // G3 : les tokens sont stockés hachés SHA-256 en base.
         EmailVerification::create([
             'email' => $candidate->email,
-            'token' => 'verification-token-used',
+            'token' => hash('sha256', 'verification-token-used'),
             'created_at' => now(),
         ]);
 
@@ -133,7 +134,7 @@ class AuditCorrectionsTest extends TestCase
 
         $this->assertGuest();
         $this->assertDatabaseMissing('email_verifications', [
-            'token' => 'verification-token-used',
+            'token' => hash('sha256', 'verification-token-used'),
         ]);
     }
 
@@ -142,7 +143,8 @@ class AuditCorrectionsTest extends TestCase
         $router = app('router');
 
         $this->assertContains('throttle:5,1', $router->getRoutes()->getByName('contact.submit')->gatherMiddleware());
-        $this->assertContains('throttle:10,1', $router->getRoutes()->getByName('check.email')->gatherMiddleware());
+        // G1 : l'oracle /check-email a été supprimé.
+        $this->assertNull($router->getRoutes()->getByName('check.email'));
         $this->assertContains('throttle:3,1', $router->getRoutes()->getByName('verification.custom.resend')->gatherMiddleware());
     }
 }

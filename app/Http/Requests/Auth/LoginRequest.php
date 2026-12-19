@@ -29,16 +29,22 @@ class LoginRequest extends FormRequest
         ];
     }
 
+    /**
+     * G2 : plancher de rate-limiting non contournable. Le réglage admin
+     * peut assouplir la limite (5 -> 20 tentatives/minute) mais jamais
+     * la désactiver complètement.
+     */
+    private function maxAttempts(): int
+    {
+        return $this->bruteForceProtectionEnabled() ? 5 : 20;
+    }
+
     public function authenticate(): void
     {
-        if ($this->bruteForceProtectionEnabled()) {
-            $this->ensureIsNotRateLimited();
-        }
+        $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
-            if ($this->bruteForceProtectionEnabled()) {
-                RateLimiter::hit($this->throttleKey());
-            }
+            RateLimiter::hit($this->throttleKey());
 
             $user = User::where('email', $this->string('email'))->first();
             if ($user?->hasAnyRole(['admin', 'Marketing'])) {
@@ -74,7 +80,7 @@ class LoginRequest extends FormRequest
 
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), $this->maxAttempts())) {
             return;
         }
 

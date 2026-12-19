@@ -17,40 +17,43 @@ class ResendVerificationEmailController extends Controller
      */
     public function store(Request $request)
     {
+        // G1 : pas de règle `exists` ni de messages distincts — la réponse
+        // est identique que l'adresse soit inconnue, déjà vérifiée ou en
+        // attente, pour ne pas permettre l'énumération des comptes.
         $request->validate([
-            'email' => 'required|email|exists:users,email'
+            'email' => 'required|email'
         ]);
 
         $user = User::where('email', $request->email)->first();
 
-        // Vérifier si l'email n'est pas déjà vérifié
-        if ($user->email_verified_at) {
-            return back()->with('error', 'Cet email est déjà vérifié. Vous pouvez vous connecter.');
+        if ($user && ! $user->email_verified_at && $user->status === 'email_verification_pending') {
+            // Supprimer les anciens tokens pour cet email
+            EmailVerification::where('email', $user->email)->delete();
+
+            // G3 : seul le hachage SHA-256 du token est stocké en base ;
+            // le token en clair ne voyage que dans le courriel.
+            $token = Str::random(60);
+
+            EmailVerification::create([
+                'email' => $user->email,
+                'token' => hash('sha256', $token),
+                'created_at' => now()
+            ]);
+
+            // Nettoyer les anciens tokens expirés
+            EmailVerification::cleanupExpired();
+
+            // Envoyer l'email (un échec d'envoi ne doit pas révéler
+            // l'existence du compte ni produire une 500)
+            try {
+                Mail::to($user->email)->send(new EmailVerificationMail($token, $user));
+            } catch (\Throwable $e) {
+                \Log::warning('Renvoi du courriel de vérification échoué', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
-        // Vérifier si l'utilisateur est en attente de vérification
-        if ($user->status !== 'email_verification_pending') {
-            return back()->with('error', 'Votre compte n\'est pas en attente de vérification d\'email.');
-        }
-
-        // Supprimer les anciens tokens pour cet email
-        EmailVerification::where('email', $user->email)->delete();
-
-        // Générer un nouveau token
-        $token = Str::random(60);
-        
-        EmailVerification::create([
-            'email' => $user->email,
-            'token' => $token,
-            'created_at' => now()
-        ]);
-
-        // Nettoyer les anciens tokens expirés
-        EmailVerification::cleanupExpired();
-
-        // Envoyer l'email
-        Mail::to($user->email)->send(new EmailVerificationMail($token, $user));
-
-        return back()->with('message', 'Un nouveau lien de vérification a été envoyé à votre adresse email. Veuillez vérifier votre boîte de réception et vos spams.');
+        return back()->with('message', 'Si cette adresse nécessite une vérification, un nouveau lien vient d\'être envoyé. Veuillez vérifier votre boîte de réception et vos spams.');
     }
 }

@@ -43,11 +43,11 @@ trait CreatesTestAccounts
 
         $user->syncRoles(['entreprise']);
 
-        Entreprise::create(array_merge([
+        Entreprise::unguarded(fn () => Entreprise::create(array_merge([
             'user_id' => $user->id,
             'company_name' => 'Entreprise QA',
             'status' => 'approved',
-        ], $enterpriseAttributes));
+        ], $enterpriseAttributes)));
         if ($withEnterprisePlan) {
             $this->attachCurrentPlan($user, 'Entreprise', 399, 365);
         }
@@ -67,13 +67,13 @@ trait CreatesTestAccounts
             ]
         );
 
-        return UserAbonnement::create([
+        return UserAbonnement::unguarded(fn () => UserAbonnement::create([
             'user_id' => $user->id,
             'abonnement_id' => $plan->id,
             'date_debut' => now()->subDay(),
             'date_fin' => now()->addDays($duration),
             'status' => 'Actif',
-        ]);
+        ]));
     }
 
     protected function createOfferFor(?User $enterpriseUser = null, array $attributes = []): Offre

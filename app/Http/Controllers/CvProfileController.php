@@ -641,31 +641,86 @@ public function update(Request $request, $id)
             return $text ?: null;
         }
 
-        // DOCX — tentative d'extraction du XML
+        // DOCX — extraction du XML, bornée contre les zip-bombs.
         if ($ext === 'docx') {
-            $content = file_get_contents($path);
-            if (!$content) return null;
-            // DOCX est un ZIP contenant word/document.xml
-            $tmp = sys_get_temp_dir() . '/cv_import_' . uniqid();
-            file_put_contents($tmp, $content);
-            $zip = new \ZipArchive();
-            if ($zip->open($tmp) === true) {
-                $xml = $zip->getFromName('word/document.xml');
-                $zip->close();
-                unlink($tmp);
-                if ($xml) {
-                    $text = strip_tags($xml);
-                    $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
-                    // Nettoie les espaces multiples
-                    $text = preg_replace('/\s+/', ' ', $text);
-                    return trim($text);
-                }
-            }
-            unlink($tmp);
-            return null;
+            return $this->extractTextFromDocx($path);
         }
 
         return null;
+    }
+
+    /**
+     * Lit word/document.xml dans un DOCX sans jamais décompresser sans
+     * limite : un CV légitime fait quelques centaines d'entrées et
+     * quelques Mo décompressés ; au-delà de 1 000 entrées ou 50 Mo
+     * décompressés au total, le fichier est rejeté proprement (null,
+     * donc 422 côté import) au lieu d'épuiser la mémoire.
+     *
+     * L'archive est ouverte directement sur le fichier stocké : plus de
+     * copie temporaire au nom prévisible (uniqid) dans le dossier temp.
+     */
+    private function extractTextFromDocx(string $path): ?string
+    {
+        $maxEntries = 1000;
+        $maxUncompressedBytes = 50 * 1024 * 1024;
+
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true) {
+            return null;
+        }
+
+        try {
+            if ($zip->numFiles > $maxEntries) {
+                return null;
+            }
+
+            $totalUncompressed = 0;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stat = $zip->statIndex($i);
+                if ($stat === false) {
+                    return null;
+                }
+                $totalUncompressed += (int) $stat['size'];
+                if ($totalUncompressed > $maxUncompressedBytes) {
+                    return null;
+                }
+            }
+
+            $stream = $zip->getStream('word/document.xml');
+            if ($stream === false) {
+                return null;
+            }
+
+            // Lecture en flux plafonnée : même si l'en-tête ZIP mentait
+            // sur la taille, on ne charge jamais plus que la limite.
+            $xml = '';
+            while (! feof($stream)) {
+                $chunk = fread($stream, 8192);
+                if ($chunk === false) {
+                    fclose($stream);
+                    return null;
+                }
+                $xml .= $chunk;
+                if (strlen($xml) > $maxUncompressedBytes) {
+                    fclose($stream);
+                    return null;
+                }
+            }
+            fclose($stream);
+        } finally {
+            $zip->close();
+        }
+
+        if ($xml === '') {
+            return null;
+        }
+
+        $text = strip_tags($xml);
+        $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
+        // Nettoie les espaces multiples
+        $text = preg_replace('/\s+/', ' ', $text);
+
+        return trim($text) ?: null;
     }
 
     /**

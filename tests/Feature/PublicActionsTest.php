@@ -166,17 +166,14 @@ class PublicActionsTest extends TestCase
             ->assertJson(['success' => false]);
     }
 
-    public function test_check_email_reports_existing_and_available_addresses(): void
+    public function test_check_email_oracle_is_removed(): void
     {
-        $candidate = $this->createCandidate(['email' => 'candidate@example.com']);
+        // G1 (audit 2026-12-18) : l'oracle d'énumération POST /check-email
+        // a été supprimé (inutilisé par le front).
+        $this->createCandidate(['email' => 'candidate@example.com']);
 
-        $this->postJson(route('check.email'), ['email' => $candidate->email])
-            ->assertOk()
-            ->assertJson(['exists' => true]);
-
-        $this->postJson(route('check.email'), ['email' => 'new@example.com'])
-            ->assertOk()
-            ->assertJson(['exists' => false]);
+        $this->postJson('/check-email', ['email' => 'candidate@example.com'])
+            ->assertNotFound();
     }
 
     public function test_contact_form_validates_required_fields(): void

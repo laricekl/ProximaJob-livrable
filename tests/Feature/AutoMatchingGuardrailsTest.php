@@ -60,7 +60,7 @@ class AutoMatchingGuardrailsTest extends TestCase
     {
         for ($i = 0; $i < $count; $i++) {
             $otherOffer = $this->createOfferFor();
-            Postulation::create([
+            Postulation::unguarded(fn () => Postulation::create([
                 'user_id' => $candidate->id,
                 'offre_id' => $otherOffer->id,
                 'status' => 'en_attente',
@@ -68,7 +68,7 @@ class AutoMatchingGuardrailsTest extends TestCase
                 'application_date' => now(),
                 'match_score' => 70,
                 'algorithm_version' => '4.0',
-            ]);
+            ]));
         }
     }
 

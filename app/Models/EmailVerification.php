@@ -22,7 +22,8 @@ class EmailVerification extends Model
      */
     public static function findByToken($token)
     {
-        return static::where('token', $token)
+        // G3 : les tokens sont stockés hachés (SHA-256), jamais en clair.
+        return static::where('token', hash('sha256', $token))
             ->where('created_at', '>', now()->subHours(24))
             ->first();
     }

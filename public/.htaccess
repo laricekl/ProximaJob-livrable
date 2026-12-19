@@ -2,9 +2,11 @@
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
-<IfModule mod_headers.c>
-    Header set Content-Security-Policy "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://code.jquery.com https://cdn.tailwindcss.com"
-</IfModule>
+    # Pas de Content-Security-Policy ici : elle est posée par le middleware
+    # App\Http\Middleware\ContentSecurityPolicy. La doubler avec mod_headers
+    # écraserait la politique du middleware par une version plus faible
+    # (audit G13). Les fichiers statiques servis directement n'en ont pas
+    # besoin : ce ne sont pas des documents HTML de l'application.
     RewriteEngine On
 
     # Handle Authorization Header

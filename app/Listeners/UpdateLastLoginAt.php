@@ -23,9 +23,9 @@ class UpdateLastLoginAt
 
      public function handle(Login $event)
     {
-        $event->user->update([
+        $event->user->forceFill([
             'last_login_at' => now(),
-        ]);
+        ])->save();
     }
 }
 

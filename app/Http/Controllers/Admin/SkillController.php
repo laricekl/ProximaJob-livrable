@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\LikeSearch;
+
 use App\Http\Controllers\Controller;
 use App\Models\Skill;
 use Illuminate\Http\Request;
@@ -16,7 +18,7 @@ class SkillController extends Controller
 
         $skills = Skill::query()
             ->withCount('sectors')
-            ->when($search, fn($q) => $q->where('name', 'LIKE', '%'.$search.'%')->orWhere('category', 'LIKE', '%'.$search.'%'))
+            ->when($search, fn($q) => $q->where('name', 'LIKE', LikeSearch::contains($search))->orWhere('category', 'LIKE', LikeSearch::contains($search)))
             ->orderBy('category')->orderBy('name')
             ->paginate(25)
             ->withQueryString();

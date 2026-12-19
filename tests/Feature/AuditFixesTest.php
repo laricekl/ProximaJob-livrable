@@ -141,14 +141,14 @@ class AuditFixesTest extends TestCase
         $entrepriseUser = $this->createEnterprise(['email' => 'g1-entreprise@example.com']);
         $offer = $this->createOfferFor($entrepriseUser);
         $candidate = $this->createCandidate(['email' => 'g1-candidat@example.com'], false);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
             // Aucun CV joint ni généré : l'ancien code répondait 500.
             'cv' => null,
-        ]);
+        ]));
 
         $this->actingAs($entrepriseUser)
             ->get(route('preview.cv-ia.ep', $postulation->id))
@@ -161,13 +161,13 @@ class AuditFixesTest extends TestCase
         $stranger = $this->createEnterprise(['email' => 'g1-stranger@example.com']);
         $offer = $this->createOfferFor($owner);
         $candidate = $this->createCandidate(['email' => 'g1-candidat2@example.com'], false);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
             'cv' => null,
-        ]);
+        ]));
 
         $this->actingAs($stranger)
             ->get(route('preview.cv-ia.ep', $postulation->id))
@@ -181,12 +181,12 @@ class AuditFixesTest extends TestCase
         $entrepriseUser = $this->createEnterprise(['email' => 'g3-entreprise@example.com']);
         $offer = $this->createOfferFor($entrepriseUser);
         $candidate = $this->createCandidate(['email' => 'g3-candidat@example.com'], false);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($entrepriseUser)
             ->put(route('candidature.updateStatus', $postulation->id), ['status' => 'shortlisted'])
@@ -216,13 +216,13 @@ class AuditFixesTest extends TestCase
         $entrepriseUser = $this->createEnterprise(['email' => 'g2-entreprise@example.com']);
         $offer = $this->createOfferFor($entrepriseUser);
         $candidate = $this->createCandidate(['email' => 'g2-candidat2@example.com'], false);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
             'cv' => null,
-        ]);
+        ]));
 
         $this->actingAs($entrepriseUser)
             ->from(route('entreprise.offres.candidatures', $offer->id))
@@ -245,14 +245,14 @@ class AuditFixesTest extends TestCase
             'actif' => true,
         ]);
 
-        return UserAbonnement::create([
+        return UserAbonnement::unguarded(fn () => UserAbonnement::create([
             'user_id' => $user->id,
             'abonnement_id' => $plan->id,
             'date_debut' => now()->subDay(),
             'date_fin' => now()->addDays(29),
             'status' => $status,
             'stripe_payment_intent_id' => $paymentIntent,
-        ]);
+        ]));
     }
 
     public function test_owner_can_view_printable_receipt(): void
@@ -321,12 +321,12 @@ class AuditFixesTest extends TestCase
         $candidate = $this->createCandidate(['email' => 'g6-candidat@example.com']);
         $entrepriseUser = $this->createEnterprise(['email' => 'g6-entreprise@example.com']);
         $offer = $this->createOfferFor($entrepriseUser, ['titre' => 'Offre Export G6']);
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $response = $this->actingAs($candidate)->get(route('profile.export-donnees'));
 
@@ -348,12 +348,12 @@ class AuditFixesTest extends TestCase
         $entrepriseUser = $this->createEnterprise(['email' => 'g6-ent@example.com']);
         $offer = $this->createOfferFor($entrepriseUser, ['titre' => 'Offre Entreprise G6']);
         $candidate = $this->createCandidate(['email' => 'g6-candidat-prive@example.com'], false);
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $response = $this->actingAs($entrepriseUser)->get(route('profile.export-donnees'));
 

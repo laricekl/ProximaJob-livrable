@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\LikeSearch;
+
 use App\Http\Controllers\Controller;
 use App\Models\Categorie;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ class CategorieController extends Controller
         $categories = Categorie::query()
             ->withCount('offres')
             ->when($search, function ($query) use ($search) {
-                $query->where('nom', 'LIKE', '%' . $search . '%');
+                $query->where('nom', 'LIKE', LikeSearch::contains($search));
             })
             ->orderBy('nom')
             ->paginate(20)

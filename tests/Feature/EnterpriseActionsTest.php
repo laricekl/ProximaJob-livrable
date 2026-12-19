@@ -212,12 +212,12 @@ class EnterpriseActionsTest extends TestCase
         $enterprise = $this->createEnterprise();
         $candidate = $this->createCandidate(['name' => 'Candidate Filtre']);
         $offer = $this->createOfferFor($enterprise);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($enterprise)
             ->get(route('entreprise.offres.candidatures', [
@@ -256,18 +256,18 @@ class EnterpriseActionsTest extends TestCase
         $ownOffer = $this->createOfferFor($enterprise, ['titre' => 'Développeuse produit']);
         $otherOffer = $this->createOfferFor($otherEnterprise, ['titre' => 'Offre confidentielle']);
 
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $ownOffer->id,
             'autopostulation' => true,
             'status' => 'shortlisted',
-        ]);
-        Postulation::create([
+        ]));
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $otherOffer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($enterprise)
             ->get(route('entreprise.candidatures.index', ['source' => 'ia']))
@@ -284,12 +284,12 @@ class EnterpriseActionsTest extends TestCase
         $enterprise = $this->createEnterprise(['email' => 'stages@example.com']);
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor($enterprise);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         foreach (['shortlisted', 'contacted', 'interview'] as $status) {
             $this->actingAs($enterprise)
@@ -310,12 +310,12 @@ class EnterpriseActionsTest extends TestCase
         $otherEnterprise = $this->createEnterprise(['email' => 'other-status@example.com']);
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor($owner);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($otherEnterprise)
             ->putJson(route('candidature.updateStatus', $postulation), ['status' => 'rejected'])
@@ -335,18 +335,18 @@ class EnterpriseActionsTest extends TestCase
         $candidate = $this->createCandidate(['prenom' => 'Jean', 'name' => 'Contexte']);
         $firstOffer = $this->createOfferFor($enterprise, ['titre' => 'Offre exacte']);
         $secondOffer = $this->createOfferFor($enterprise, ['titre' => 'Autre offre']);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $firstOffer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
-        Postulation::create([
+        ]));
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $secondOffer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($enterprise)
             ->get(route('entreprise.candidatures.show', $postulation))
@@ -400,12 +400,12 @@ class EnterpriseActionsTest extends TestCase
         $enterprise = $this->createEnterprise();
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor($enterprise);
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         $this->actingAs($enterprise)
             ->putJson(route('candidature.updateStatus', $postulation), ['status' => 'archived'])

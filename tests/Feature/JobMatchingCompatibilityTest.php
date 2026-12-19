@@ -79,7 +79,7 @@ class JobMatchingCompatibilityTest extends TestCase
             'experience_years' => 8,
         ]);
         $offer = $this->createOfferFor(attributes: ['required_experience' => null]);
-        $application = Postulation::create([
+        $application = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'match_score' => 88,
@@ -89,7 +89,7 @@ class JobMatchingCompatibilityTest extends TestCase
                 'general_skills_match' => 100,
                 'experience_match' => 40,
             ],
-        ]);
+        ]));
 
         $updated = app(JobMatchingService::class)->recalculateStoredApplications();
 

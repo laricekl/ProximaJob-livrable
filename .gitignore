@@ -31,3 +31,7 @@ yarn-error.log
 
 # Generated local archive
 /proximajob-netlify.zip
+
+# Bases locales et config d'hébergement (ne pas versionner)
+/storage/*.sqlite
+/.cloud/

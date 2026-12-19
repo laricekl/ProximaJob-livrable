@@ -77,12 +77,12 @@ class RouteSmokeTest extends TestCase
             'is_validated' => true,
         ]);
 
-        $postulation = Postulation::create([
+        $postulation = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => true,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         Notification::create([
             'user_id' => $candidate->id,
@@ -93,13 +93,13 @@ class RouteSmokeTest extends TestCase
             'is_read' => false,
         ]);
 
-        UserAbonnement::create([
+        UserAbonnement::unguarded(fn () => UserAbonnement::create([
             'user_id' => $enterprise->id,
             'abonnement_id' => $plan->id,
             'date_debut' => now()->subDays(7),
             'date_fin' => now()->addMonth(),
             'status' => 'Actif',
-        ]);
+        ]));
 
         $guestRoutes = [
             route('welcome'),

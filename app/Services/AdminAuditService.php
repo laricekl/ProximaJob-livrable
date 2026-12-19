@@ -58,6 +58,13 @@ class AdminAuditService
         return SecuritySetting::firstOrCreate([], SecuritySetting::getDefaultSettings());
     }
 
+    /**
+     * Rétention (G16, documentée, inchangée) : les journaux plus vieux que
+     * SecuritySetting::log_retention_days (défaut 30 jours, réglable par
+     * l'admin) sont supprimés à chaque nouvel enregistrement. Allonger la
+     * rétention est une décision de conformité (Loi 25), pas un correctif
+     * de code : ne pas la changer ici sans validation du responsable.
+     */
     private function prune(?SecuritySetting $settings): void
     {
         $days = max(1, (int) ($settings?->log_retention_days ?? 30));

@@ -64,7 +64,7 @@ class Offre extends Model
     protected static function booted()
     {
         static::creating(function ($offre) {
-            $offre->slug = Str::slug($offre->poste . '-' . uniqid());
+            $offre->slug = Str::slug($offre->poste . '-' . Str::lower(Str::random(8)));
         });
 
         // Traduction automatique en cache : à la publication ou à la
@@ -79,7 +79,15 @@ class Offre extends Model
             $service = app(\App\Services\Translation\OffreTranslationService::class);
 
             if (! $service->isCached($offre)) {
-                \App\Jobs\TranslateOffreJob::dispatch($offre->id);
+                // G2 : plafond de traductions par entreprise (30/heure)
+                // pour borner le coût IA ; au-delà, la traduction est
+                // simplement reportée à une sauvegarde ultérieure.
+                \Illuminate\Support\Facades\RateLimiter::attempt(
+                    'offre-translation:'.($offre->entreprise_id ?? 'sans-entreprise'),
+                    30,
+                    fn () => \App\Jobs\TranslateOffreJob::dispatch($offre->id),
+                    3600
+                );
             }
         });
     }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
+
 use App\Support\PrivateDocuments;
 use App\Support\SafeUpload;
 
@@ -284,11 +286,11 @@ class AdminController extends Controller
         if ($request->has('search') && ! empty($request->search)) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%$search%")
-                    ->orWhere('prenom', 'like', "%$search%")
-                    ->orWhere('email', 'like', "%$search%")
+                $q->where('name', 'like', LikeSearch::contains($search))
+                    ->orWhere('prenom', 'like', LikeSearch::contains($search))
+                    ->orWhere('email', 'like', LikeSearch::contains($search))
                     ->orWhereHas('entreprise', function ($entrepriseQuery) use ($search) {
-                        $entrepriseQuery->where('company_name', 'like', "%$search%");
+                        $entrepriseQuery->where('company_name', 'like', LikeSearch::contains($search));
                     });
             });
         }
@@ -330,14 +332,14 @@ class AdminController extends Controller
             $search = $request->search;
 
             $query->where(function ($offerQuery) use ($search) {
-                $offerQuery->where('titre', 'like', "%$search%")
-                    ->orWhere('poste', 'like', "%$search%")
-                    ->orWhere('localisation', 'like', "%$search%")
+                $offerQuery->where('titre', 'like', LikeSearch::contains($search))
+                    ->orWhere('poste', 'like', LikeSearch::contains($search))
+                    ->orWhere('localisation', 'like', LikeSearch::contains($search))
                     ->orWhereHas('entreprise', function ($entrepriseQuery) use ($search) {
-                        $entrepriseQuery->where('company_name', 'like', "%$search%");
+                        $entrepriseQuery->where('company_name', 'like', LikeSearch::contains($search));
                     })
                     ->orWhereHas('categorie', function ($categoryQuery) use ($search) {
-                        $categoryQuery->where('nom', 'like', "%$search%");
+                        $categoryQuery->where('nom', 'like', LikeSearch::contains($search));
                     });
             });
         }
@@ -500,21 +502,21 @@ class AdminController extends Controller
     public function activateSubscription(UserAbonnement $subscription)
     {
         $duration = max(1, (int) ($subscription->abonnement?->duree ?? 30));
-        $subscription->update([
+        $subscription->forceFill([
             'status' => 'Actif',
             'date_debut' => now(),
             'date_fin' => now()->addDays($duration),
-        ]);
+        ])->save();
 
         return back()->with('success', 'Abonnement activé après validation.');
     }
 
     public function cancelSubscription(UserAbonnement $subscription)
     {
-        $subscription->update([
+        $subscription->forceFill([
             'status' => 'Annulé',
             'date_fin' => now(),
-        ]);
+        ])->save();
 
         return back()->with('success', 'Abonnement annulé.');
     }
@@ -899,7 +901,7 @@ class AdminController extends Controller
             // Validation des données
             $rules = [
                 'name' => 'required|string|max:255',
-                'prenom' => 'required|string|max:255',
+                'prenom' => 'required|string|max:20', // colonne users.prenom = 20
                 'email' => 'required|email|unique:users,email',
                 'password' => ['required', 'string', AdminPasswordPolicy::rule(role: $request->input('role')), 'confirmed'],
                 'role' => 'required|in:admin,entreprise,candidat,Marketing',
@@ -924,7 +926,7 @@ class AdminController extends Controller
             DB::beginTransaction();
 
             // Créer l'utilisateur
-            $user = User::create([
+            $user = tap(new User)->forceFill([
                 'name' => $validatedData['name'],
                 'prenom' => $validatedData['prenom'],
                 'email' => $validatedData['email'],
@@ -934,6 +936,7 @@ class AdminController extends Controller
                 'adresse' => $validatedData['adresse'] ?? null,
                 'status' => 'Actif',
             ]);
+            $user->save();
 
             // Assigner le rôle
             // $user->assignRole($validatedData['role']);
@@ -955,8 +958,6 @@ class AdminController extends Controller
                     'neq' => $validatedData['neq'],
                     'website' => $validatedData['website'] ?? null,
                     'description' => $validatedData['description'] ?? null,
-                    'status' => 'approved',
-                    'verified_at' => now(),
                 ];
 
                 // Gérer le logo
@@ -975,7 +976,7 @@ class AdminController extends Controller
                     $entrepriseData['extrait_rccm'] = $extraitName;
                 }
 
-                Entreprise::create($entrepriseData);
+                tap(new Entreprise)->forceFill($entrepriseData + ['status' => 'approved', 'verified_at' => now()])->save();
             }
 
             DB::commit();
@@ -1167,7 +1168,7 @@ class AdminController extends Controller
             // Validation des données
             $rules = [
                 'name' => 'required|string|max:255',
-                'prenom' => 'required|string|max:255',
+                'prenom' => 'required|string|max:20', // colonne users.prenom = 20
                 'email' => 'required|email|unique:users,email,'.$id,
                 'telephone' => 'nullable|string|max:20',
                 'adresse' => 'nullable|string|max:255',
@@ -1277,7 +1278,7 @@ class AdminController extends Controller
                     $entreprise->update($entrepriseData);
                 } else {
                     $entrepriseData['user_id'] = $user->id;
-                    Entreprise::create($entrepriseData);
+                    tap(new Entreprise)->forceFill($entrepriseData + ['status' => 'approved', 'verified_at' => now()])->save();
                 }
             } else {
                 // Si le rôle n'est plus entreprise, supprimer l'entreprise associée
@@ -1487,9 +1488,9 @@ class AdminController extends Controller
             $userName = $userToSuspend->name.' '.$userToSuspend->prenom;
 
             // Suspendre l'utilisateur
-            $userToSuspend->update([
+            $userToSuspend->forceFill([
                 'status' => 'Suspendu',
-            ]);
+            ])->save();
 
             // Log de l'action (optionnel)
             \Log::info('Utilisateur suspendu', [
@@ -1564,9 +1565,9 @@ class AdminController extends Controller
             $userName = $userToReactivate->name.' '.$userToReactivate->prenom;
 
             // Réactiver l'utilisateur
-            $userToReactivate->update([
+            $userToReactivate->forceFill([
                 'status' => 'Actif',
-            ]);
+            ])->save();
 
             return response()->json([
                 'success' => true,
@@ -1627,10 +1628,10 @@ class AdminController extends Controller
               }
 
               // Valider l'entreprise
-              $user->entreprise->update([
+              $user->entreprise->forceFill([
                   'status' => 'approved',
                   'verified_at' => now()
-              ]);
+              ])->save();
 
               return response()->json([
                   'success' => true,
@@ -1682,14 +1683,14 @@ class AdminController extends Controller
             }
 
             // Valider l'entreprise
-            $user->entreprise->update([
+            $user->entreprise->forceFill([
                 'status' => 'approved',
                 'verified_at' => now(),
-            ]);
+            ])->save();
 
             // Activer le compte utilisateur si nécessaire
             if ($user->status === 'Suspendu' || $user->status === 'inactive') {
-                $user->update(['status' => 'Actif']);
+                $user->forceFill(['status' => 'Actif'])->save();
             }
 
             // Envoyer l'email de confirmation
@@ -1772,10 +1773,10 @@ class AdminController extends Controller
                 ], 404);
             }
 
-            $user->entreprise->update([
+            $user->entreprise->forceFill([
                 'status' => 'rejected',
                 'rejection_reason' => $request->reason,
-            ]);
+            ])->save();
 
             // Vous pouvez également envoyer un email de rejet ici si vous créez un autre Mailable
 
@@ -1822,10 +1823,10 @@ class AdminController extends Controller
         $user = User::findOrFail($request->user_id);
 
         // Activer l'utilisateur
-        $user->update([
+        $user->forceFill([
             'status' => 'Actif',
             'is_active' => true,
-        ]);
+        ])->save();
 
         // Si c'est une entreprise, activer aussi l'entreprise
         /* if ($user->entreprise) {
@@ -1857,7 +1858,7 @@ class AdminController extends Controller
     public function toggleFeatured($id)
     {
         $entreprise = Entreprise::findOrFail($id);
-        $entreprise->update(['is_featured' => ! $entreprise->is_featured]);
+        $entreprise->forceFill(['is_featured' => ! $entreprise->is_featured])->save();
         $status = $entreprise->is_featured ? 'mise en vedette' : 'retiree des vedettes';
 
         return redirect()->back()->with('success', $entreprise->company_name.' '.$status.'.');

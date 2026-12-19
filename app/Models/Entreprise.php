@@ -21,10 +21,8 @@ class Entreprise extends Model
         'website',
         'logo',
         'neq',
-        'status',
-        'rejection_reason',
-        'verified_at',
-        'is_featured',
+        // status, rejection_reason, verified_at, is_featured : forceFill
+        // côté code de confiance uniquement (G12).
     ];
 
     protected $casts = [

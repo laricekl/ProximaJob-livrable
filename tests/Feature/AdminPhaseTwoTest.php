@@ -103,13 +103,13 @@ class AdminPhaseTwoTest extends TestCase
         $admin = $this->admin();
         $candidate = $this->createCandidate();
         $offer = $this->createOfferFor();
-        $application = Postulation::create([
+        $application = Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'status' => 'en_attente',
             'autopostulation' => false,
             'match_score' => 82,
-        ]);
+        ]));
 
         $this->actingAs($admin)->get(route('admin.candidatures.show', $application))
             ->assertOk()->assertSee($candidate->email)->assertSee('82 %')->assertSee('Notes internes');

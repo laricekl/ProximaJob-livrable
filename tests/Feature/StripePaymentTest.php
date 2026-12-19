@@ -24,6 +24,11 @@ class FakePaymentGateway implements PaymentGateway
         'session_id' => 'cs_test_123',
         'payment_intent' => 'pi_test_123',
         'user_abonnement_id' => null,
+        // Champs contrôlés par le webhook (G9) : paiement encaissé,
+        // montant du forfait par défaut des tests (49 $) et devise.
+        'payment_status' => 'paid',
+        'amount_total' => 4900,
+        'currency' => 'cad',
     ];
 
     public function createCheckoutSession(UserAbonnement $subscription): array
@@ -69,13 +74,13 @@ class StripePaymentTest extends TestCase
             'actif' => true,
         ]);
 
-        return UserAbonnement::create([
+        return UserAbonnement::unguarded(fn () => UserAbonnement::create([
             'user_id' => $user->id,
             'abonnement_id' => $plan->id,
             'date_debut' => now(),
             'date_fin' => now()->addDays($days),
             'status' => 'En attente',
-        ]);
+        ]));
     }
 
     public function test_checkout_returns_stripe_url_and_stores_session_id(): void
@@ -169,6 +174,8 @@ class StripePaymentTest extends TestCase
     {
         $user = $this->createCandidate([], false);
         $subscription = $this->pendingSubscription($user);
+        // Le webhook exige la correspondance de session (G9).
+        $subscription->forceFill(['stripe_checkout_session_id' => 'cs_test_123'])->save();
         $this->gateway->nextEvent['user_abonnement_id'] = $subscription->id;
 
         $this->postWebhook()->assertOk();

@@ -210,7 +210,7 @@ class DataSeeder extends Seeder
         $entreprises = [];
 
         foreach ($items as $item) {
-            $user = User::updateOrCreate(
+            $user = User::unguarded(fn () => User::updateOrCreate(
                 ['email' => $item['email']],
                 [
                     'prenom' => $item['prenom'],
@@ -221,11 +221,11 @@ class DataSeeder extends Seeder
                     'status' => 'Actif',
                     'is_active' => true,
                 ]
-            );
+            ));
 
             $user->syncRoles(['entreprise']);
 
-            $entreprises[$item['email']] = Entreprise::updateOrCreate(
+            $entreprises[$item['email']] = Entreprise::unguarded(fn () => Entreprise::updateOrCreate(
                 ['user_id' => $user->id],
                 [
                     'company_name' => $item['company_name'],
@@ -235,7 +235,7 @@ class DataSeeder extends Seeder
                     'status' => 'approved',
                     'verified_at' => now(),
                 ]
-            );
+            ));
         }
 
         return $entreprises;
@@ -281,7 +281,7 @@ class DataSeeder extends Seeder
         ];
 
         foreach ($candidates as $candidate) {
-            $user = User::updateOrCreate(
+            $user = User::unguarded(fn () => User::updateOrCreate(
                 ['email' => $candidate['email']],
                 [
                     'prenom' => $candidate['prenom'],
@@ -293,7 +293,7 @@ class DataSeeder extends Seeder
                     'status' => 'Actif',
                     'is_active' => true,
                 ]
-            );
+            ));
 
             $user->syncRoles(['candidat']);
 

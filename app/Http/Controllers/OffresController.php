@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
+
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Request;
@@ -50,10 +52,10 @@ class OffresController extends Controller
             
             $query->where(function($q) use ($keywords) {
                 foreach ($keywords as $keyword) {
-                    $q->orWhere('poste', 'LIKE', '%'.$keyword.'%')
-                    ->orWhere('description', 'LIKE', '%'.$keyword.'%')
+                    $q->orWhere('poste', 'LIKE', LikeSearch::contains($keyword))
+                    ->orWhere('description', 'LIKE', LikeSearch::contains($keyword))
                     ->orWhereHas('entreprise', function($q) use ($keyword) {
-                        $q->where('company_name', 'LIKE', '%'.$keyword.'%');
+                        $q->where('company_name', 'LIKE', LikeSearch::contains($keyword));
                     });
                 }
             });
@@ -61,7 +63,7 @@ class OffresController extends Controller
             
         // Appliquer le filtre par localisation
         if ($localisation) {
-            $query->where('localisation', 'LIKE', '%'.$localisation.'%');
+            $query->where('localisation', 'LIKE', LikeSearch::contains($localisation));
         }
             
         // Appliquer le filtre par catégories
@@ -77,7 +79,7 @@ class OffresController extends Controller
         if (!empty($remoteWork)) {
             $query->where(function($q) use ($remoteWork) {
                 foreach ($remoteWork as $mode) {
-                    $q->orWhere('remote_work', 'LIKE', '%'.$mode.'%');
+                    $q->orWhere('remote_work', 'LIKE', LikeSearch::contains($mode));
                 }
             });
         }
@@ -94,9 +96,9 @@ class OffresController extends Controller
                         default => [$level]
                     };
                     foreach ($patterns as $pattern) {
-                        $q->orWhere('experience', 'LIKE', '%'.$pattern.'%')
-                          ->orWhere('annee_experience', 'LIKE', '%'.$pattern.'%')
-                          ->orWhere('required_experience', 'LIKE', '%'.$pattern.'%');
+                        $q->orWhere('experience', 'LIKE', LikeSearch::contains($pattern))
+                          ->orWhere('annee_experience', 'LIKE', LikeSearch::contains($pattern))
+                          ->orWhere('required_experience', 'LIKE', LikeSearch::contains($pattern));
                     }
                 }
             });
@@ -817,9 +819,9 @@ class OffresController extends Controller
         
         $offres = Offre::where('entreprise_id', Auth::user()->entreprise->id)
                       ->where(function($q) use ($query) {
-                          $q->where('titre', 'like', "%{$query}%")
-                            ->orWhere('poste', 'like', "%{$query}%")
-                            ->orWhere('localisation', 'like', "%{$query}%");
+                          $q->where('titre', 'like', LikeSearch::contains($query))
+                            ->orWhere('poste', 'like', LikeSearch::contains($query))
+                            ->orWhere('localisation', 'like', LikeSearch::contains($query));
                       })
                       ->with(['type', 'categorie'])
                       ->paginate(9);
@@ -842,9 +844,9 @@ class OffresController extends Controller
         ->where('offres.entreprise_id', $entreprise->id)
         ->where('postulations.autopostulation', 1)
         ->where(function($q) use ($query) {
-            $q->where('offres.titre', 'like', "%{$query}%")
-              ->orWhere('offres.poste', 'like', "%{$query}%")
-              ->orWhere('offres.localisation', 'like', "%{$query}%");
+            $q->where('offres.titre', 'like', LikeSearch::contains($query))
+              ->orWhere('offres.poste', 'like', LikeSearch::contains($query))
+              ->orWhere('offres.localisation', 'like', LikeSearch::contains($query));
         })
         ->withCount([
             'postulations as total_postulations_count',

@@ -47,11 +47,11 @@ class AuthenticatedSectionsTest extends TestCase
 
         $user->assignRole('entreprise');
 
-        Entreprise::create([
+        Entreprise::unguarded(fn () => Entreprise::create([
             'user_id' => $user->id,
             'company_name' => 'TechCorp',
             'status' => 'approved',
-        ]);
+        ]));
 
         return $user->fresh();
     }
@@ -79,12 +79,12 @@ class AuthenticatedSectionsTest extends TestCase
         $enterpriseUser = $this->createEnterpriseUser();
         $offer = $this->createOfferForEnterprise($enterpriseUser->entreprise);
 
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => false,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         Notification::create([
             'user_id' => $candidate->id,
@@ -132,12 +132,12 @@ class AuthenticatedSectionsTest extends TestCase
             'actif' => true,
         ]);
 
-        Postulation::create([
+        Postulation::unguarded(fn () => Postulation::create([
             'user_id' => $candidate->id,
             'offre_id' => $offer->id,
             'autopostulation' => true,
             'status' => 'en_attente',
-        ]);
+        ]));
 
         CandidateSector::create([
             'candidate_id' => $candidate->id,
@@ -151,13 +151,13 @@ class AuthenticatedSectionsTest extends TestCase
             'is_validated' => true,
         ]);
 
-        UserAbonnement::create([
+        UserAbonnement::unguarded(fn () => UserAbonnement::create([
             'user_id' => $enterpriseUser->id,
             'abonnement_id' => $plan->id,
             'date_debut' => now()->subWeek(),
             'date_fin' => now()->addMonth(),
             'status' => 'Actif',
-        ]);
+        ]));
 
         $this->actingAs($enterpriseUser)
             ->get('/entreprise')

@@ -12,6 +12,12 @@ class TestGeminiConnection extends Command
 
     public function handle()
     {
+        if (app()->environment('production')) {
+            $this->error('Commande de test interdite en production.');
+
+            return self::FAILURE;
+        }
+
         $this->info('🧪 Test de connexion Gemini avec Prism...');
 
         $apiKey = env('GEMINI_API_KEY');
@@ -21,7 +27,7 @@ class TestGeminiConnection extends Command
             return 1;
         }
 
-        $this->info('✅ Clé API trouvée: ' . substr($apiKey, 0, 10) . '...');
+        $this->info('✅ Clé API trouvée (masquée).');
 
         try {
             $this->info('🔄 Initialisation de Prism...');
@@ -66,8 +72,9 @@ class TestGeminiConnection extends Command
             $response = \Illuminate\Support\Facades\Http::timeout(30)
                 ->withHeaders([
                     'Content-Type' => 'application/json',
+                    'x-goog-api-key' => $apiKey,
                 ])
-                ->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key={$apiKey}", [
+                ->post('https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent', [
                     'contents' => [
                         [
                             'parts' => [
@@ -91,7 +98,6 @@ class TestGeminiConnection extends Command
                 }
             } else {
                 $this->error('❌ Erreur HTTP: ' . $response->status());
-                $this->error('Message: ' . $response->body());
                 return 1;
             }
 

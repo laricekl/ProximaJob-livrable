@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\LikeSearch;
+
 use App\Http\Controllers\Controller;
 use App\Models\Sector;
 use Illuminate\Http\Request;
@@ -16,7 +18,7 @@ class SectorController extends Controller
 
         $secteurs = Sector::query()
             ->withCount(['offres', 'children'])
-            ->when($search, fn($q) => $q->where('name', 'LIKE', '%'.$search.'%')->orWhere('scian_code', 'LIKE', '%'.$search.'%'))
+            ->when($search, fn($q) => $q->where('name', 'LIKE', LikeSearch::contains($search))->orWhere('scian_code', 'LIKE', LikeSearch::contains($search)))
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();

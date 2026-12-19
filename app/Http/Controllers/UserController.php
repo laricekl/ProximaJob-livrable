@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\LikeSearch;
 use App\Support\PrivateDocuments;
 use App\Support\SafeUpload;
 
@@ -27,6 +28,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use App\Mail\EmailVerificationMail;
+use App\Models\EmailVerification;
+use Illuminate\Support\Facades\Mail;
 
 
 
@@ -175,9 +179,9 @@ class UserController extends Controller
         if ($request->filled('keyword')) {
             $keyword = $request->keyword;
             $query->whereHas('offre', function($q) use ($keyword) {
-                $q->where('titre', 'like', "%{$keyword}%")
+                $q->where('titre', 'like', LikeSearch::contains($keyword))
                   ->orWhereHas('entreprise', function($eq) use ($keyword) {
-                      $eq->where('company_name', 'like', "%{$keyword}%");
+                      $eq->where('company_name', 'like', LikeSearch::contains($keyword));
                   });
             });
         }
@@ -244,9 +248,9 @@ class UserController extends Controller
         if ($request->filled('keyword')) {
             $keyword = $request->keyword;
             $query->whereHas('offre', function($q) use ($keyword) {
-                $q->where('titre', 'like', "%{$keyword}%")
+                $q->where('titre', 'like', LikeSearch::contains($keyword))
                   ->orWhereHas('entreprise', function($eq) use ($keyword) {
-                      $eq->where('company_name', 'like', "%{$keyword}%");
+                      $eq->where('company_name', 'like', LikeSearch::contains($keyword));
                   });
             });
         }
@@ -324,7 +328,15 @@ public function jobdetails($slug)
             },
             'skills.skill' // Ajouter cette ligne pour charger les compétences
         ])->where('slug', $slug)
-          ->firstOrFail();     
+          ->firstOrFail();
+
+        // G10 : une offre non active (brouillon/fermée/expirée) n'est pas
+        // visible publiquement par son slug ; propriétaire et admin gardent l'aperçu.
+        $viewer = auth()->user();
+        $isOwner = $viewer && $offre->entreprise?->user_id === $viewer->id;
+        $isPubliclyVisible = $offre->status === 'active'
+            && (! $offre->date_fin || ! \Carbon\Carbon::parse($offre->date_fin)->isPast());
+        abort_unless($isPubliclyVisible || $isOwner || $viewer?->isAdmin(), 404, 'Offre non trouvée');
 
         $existingPostulation = auth()->check()
             ? Postulation::where('user_id', auth()->id())
@@ -344,14 +356,6 @@ public function jobdetails($slug)
     {
         return view("user.details");
     }
-
-    public function checkEmail(Request $request)
-    {
-        $emailExists = \App\Models\User::where('email', $request->email)->exists();
-        return response()->json(['exists' => $emailExists]);
-    }
-
-
 
     public function abonnement()
     {
@@ -440,13 +444,13 @@ public function jobdetails($slug)
 
             // Créer l'abonnement
             $requiresApproval = (float) $abonnement->montant > 0;
-            UserAbonnement::create([
+            tap(new UserAbonnement)->forceFill([
                 'user_id'       => $user->id,
                 'abonnement_id' => $abonnement->id,
                 'date_debut'    => Carbon::now(),
                 'date_fin'      => Carbon::now()->addDays((int) $abonnement->duree),
                 'status'        => $requiresApproval ? 'En attente' : 'Actif'
-            ]);
+            ])->save();
 
             return response()->json([
                 'success' => true,
@@ -471,10 +475,10 @@ public function jobdetails($slug)
             ->latest('date_fin')
             ->firstOrFail();
 
-        $subscription->update([
+        $subscription->forceFill([
             'status' => 'Annulé',
             'date_fin' => now(),
-        ]);
+        ])->save();
 
         return redirect()->route('user.abonnement')
             ->with('success', 'Votre abonnement a été annulé.');
@@ -523,7 +527,7 @@ public function update(Request $request)
 
     $validated = $request->validate([
         'name' => 'required|string|max:255',
-        'prenom' => 'required|string|max:255',
+        'prenom' => 'required|string|max:20',
         'email' => 'required|email|unique:users,email,'.$user->id,
         'telephone' => 'nullable|string|max:20',
         'adresse' => 'nullable|string|max:255',
@@ -584,7 +588,14 @@ public function update(Request $request)
         unset($validated['cv']);
         
         // Mise à jour des informations de base de l'utilisateur
+        $ancienEmail = $user->email;
         $user->fill($validated);
+
+        // G11 : un changement d'adresse exige une re-vérification.
+        $emailChange = Str::lower((string) $user->email) !== Str::lower((string) $ancienEmail);
+        if ($emailChange) {
+            $user->email_verified_at = null;
+        }
         
         // Mise à jour du CV séparément
         if ($cvFileName) {
@@ -674,6 +685,25 @@ public function update(Request $request)
         }
 
         DB::commit();
+
+        if ($emailChange) {
+            // G11/G3 : lien de vérification pour la nouvelle adresse
+            // (token haché SHA-256 en base) ; échec d'envoi non bloquant.
+            EmailVerification::where('email', $user->email)->delete();
+            $token = Str::random(60);
+            EmailVerification::create([
+                'email' => $user->email,
+                'token' => hash('sha256', $token),
+                'created_at' => now(),
+            ]);
+            try {
+                Mail::to($user->email)->send(new EmailVerificationMail($token, $user));
+            } catch (\Throwable $e) {
+                Log::warning('Courriel de re-vérification non envoyé', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
 
         event(new \App\Events\ProfileUpdated($user));
 

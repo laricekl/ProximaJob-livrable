@@ -15,10 +15,8 @@ class UserAbonnement extends Model
         'user_id',
         'abonnement_id',
         'date_debut',
-        'date_fin',
-        'status',
-        'stripe_checkout_session_id',
-        'stripe_payment_intent_id'
+        // date_fin, status, stripe_* : forceFill côté code de confiance
+        // uniquement (G12).
     ];
 
     protected $casts = [

@@ -32,11 +32,11 @@ class NavigationLinksTest extends TestCase
 
         $user->assignRole('entreprise');
 
-        Entreprise::create([
+        Entreprise::unguarded(fn () => Entreprise::create([
             'user_id' => $user->id,
             'company_name' => 'QA Navigation',
             'status' => 'approved',
-        ]);
+        ]));
 
         return $user->fresh();
     }
