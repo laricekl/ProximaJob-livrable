@@ -538,8 +538,10 @@ private function servePublicFile($filePath, $candidature)
         }
 
         // Pagination avec gestion du nombre d'éléments par page
-        $perPage = request('per_page', 10);
-        $postulations = $query->paginate(min($perPage, 100));  
+        // D5 (vérification 14 points) : plancher et plafond — un
+        // per_page négatif ou nul provoquait un 500.
+        $perPage = max(1, min((int) request('per_page', 10), 100));
+        $postulations = $query->paginate($perPage);
         return view('entreprise.liste-candidature', [
             'offre' => $offre,
             'postulations' => $postulations,

@@ -820,21 +820,78 @@ PROMPT;
     }
 
     /**
-     * Normalise les champs retournés par Gemini pour correspondre au formulaire.
+     * Normalise les champs retournés par l'IA pour correspondre au formulaire.
+     *
+     * D3 (vérification 14 points) : whitelist stricte — seules les clés
+     * attendues par le formulaire sont reprises, types forcés en chaînes
+     * et longueurs plafonnées aux bornes de validation du formulaire.
+     * Un modèle compromis (role:admin, champs géants…) ne peut rien
+     * faire passer d'autre dans la réponse JSON.
      */
     private function normalizeGeminiFields(array $fields): array
     {
-        // S'assurer que tous les champs attendus existent
-        $defaults = [
-            'nom', 'prenom_cv', 'email_cv', 'telephone_cv',
-            'adresse', 'ville', 'code_postal', 'langues_competences', 'logiciels',
+        $scalarLimits = [
+            'nom' => 255,
+            'prenom_cv' => 255,
+            'email_cv' => 255,
+            'telephone_cv' => 50,
+            'adresse' => 500,
+            'ville' => 255,
+            'code_postal' => 20,
+            'langues_competences' => 2000,
+            'logiciels' => 2000,
         ];
 
-        foreach ($defaults as $key) {
-            $fields[$key] = $fields[$key] ?? '';
+        $listLimits = [
+            'formations' => ['periode' => 100, 'diplome' => 500, 'etablissement' => 500],
+            'competences' => ['description' => 500],
+            'experiences' => ['periode' => 100, 'poste' => 500, 'entreprise' => 500, 'description' => 2000],
+            'langues' => ['nom' => 100, 'niveau' => 100],
+            'perfectionnements' => ['annee' => 50, 'formation' => 500, 'etablissement' => 500],
+            'benevolats' => ['periode' => 100, 'role' => 500, 'organisation' => 500],
+        ];
+
+        $normalized = [];
+
+        foreach ($scalarLimits as $key => $limit) {
+            $value = $fields[$key] ?? '';
+            $normalized[$key] = is_scalar($value)
+                ? mb_substr(trim((string) $value), 0, $limit)
+                : '';
         }
 
-        return $fields;
+        foreach ($listLimits as $key => $itemLimits) {
+            $items = $fields[$key] ?? [];
+            $normalized[$key] = [];
+
+            if (! is_array($items)) {
+                continue;
+            }
+
+            foreach (array_slice($items, 0, 20) as $item) {
+                // Le prompt demande {"langue": …}, le formulaire lit nom/niveau.
+                if ($key === 'langues' && is_array($item) && ! isset($item['nom']) && isset($item['langue'])) {
+                    $item['nom'] = $item['langue'];
+                }
+                if ($key === 'competences' && is_string($item)) {
+                    $item = ['description' => $item];
+                }
+                if (! is_array($item)) {
+                    continue;
+                }
+
+                $row = [];
+                foreach ($itemLimits as $itemKey => $limit) {
+                    $value = $item[$itemKey] ?? '';
+                    $row[$itemKey] = is_scalar($value)
+                        ? mb_substr(trim((string) $value), 0, $limit)
+                        : '';
+                }
+                $normalized[$key][] = $row;
+            }
+        }
+
+        return $normalized;
     }
 
     /**

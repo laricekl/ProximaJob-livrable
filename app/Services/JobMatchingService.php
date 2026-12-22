@@ -993,63 +993,6 @@ class JobMatchingService
         ];
     }
     
-    /**
-     * Nettoie la réponse de Gemini
-     */
- private function cleanGeminiResponse(string $html): string
-{
-    // Journal : longueur seulement, jamais d'extrait de CV/lettre.
-    Log::info('Contenu brut Gemini avant nettoyage', [
-        'longueur' => strlen($html)
-    ]);
-    
-    // Retirer les backticks de code
-    $html = preg_replace('/```html\s*/', '', $html);
-    $html = preg_replace('/```\s*/', '', $html);
-    
-    // Retirer les éventuels préfixes de texte
-    $html = preg_replace('/^.*?<html/is', '<html', $html);
-    $html = preg_replace('/^.*?<\!DOCTYPE/is', '<!DOCTYPE', $html);
-    
-    Log::info('Contenu Gemini après nettoyage', [
-        'longueur' => strlen($html)
-    ]);
-    
-    // Si toujours trop court, générer un HTML minimal
-    if (strlen($html) < 500) {
-        Log::warning('Réponse Gemini insuffisante, génération fallback');
-        return $this->generateFallbackHTML();
-    }
-    
-    return trim($html);
-}
-
-private function generateFallbackHTML(): string
-{
-    return '<!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>CV Personnalisé</title>
-        <style>
-            body { font-family: Arial, sans-serif; margin: 40px; }
-            .header { text-align: center; margin-bottom: 30px; }
-            .section { margin-bottom: 20px; }
-            h1 { color: #333; }
-            h2 { color: #666; border-bottom: 1px solid #ddd; padding-bottom: 5px; }
-        </style>
-    </head>
-    <body>
-        <div class="header">
-            <h1>Curriculum vitae</h1>
-        </div>
-        <div class="section">
-            <p>Profil professionnel.</p>
-        </div>
-    </body>
-    </html>';
-}
-
 private function normalizePromptList(array|string|null $value): array
 {
     if (is_array($value)) {
@@ -1539,17 +1482,21 @@ private function generateCoverLetter(int $candidateId, int $offerId): ?string
             ->withPrompt($prompt)
             ->generate();
 
-        $coverLetterContent = trim($response->text);
-        
-        // Nettoyer la réponse
-        $coverLetterContent = $this->cleanGeminiResponse($coverLetterContent);
-        
-        // Vérifier que la réponse contient du HTML
-        if (strlen($coverLetterContent) < 200 || !str_contains($coverLetterContent, '<html')) {
+        // D1 (vérification 14 points) : la sortie du modèle n'est JAMAIS
+        // du HTML rendu tel quel. On n'en garde que des paragraphes de
+        // texte brut, rendus ensuite dans le template fixe échappé —
+        // un lien/script injecté via le CV ou l'offre ne peut pas
+        // devenir un élément cliquable du PDF envoyé à l'entreprise.
+        $paragraphs = $this->extractCoverLetterParagraphs($response->text);
+        $paragraphsLength = array_sum(array_map('mb_strlen', $paragraphs));
+
+        if ($paragraphsLength < 200) {
             Log::warning('Réponse de lettre de motivation trop courte ou invalide, génération fallback', [
-                'length' => strlen($coverLetterContent)
+                'length' => $paragraphsLength
             ]);
             $coverLetterContent = $this->generateBasicCoverLetter($cvProfile, $offer);
+        } else {
+            $coverLetterContent = $this->generateBasicCoverLetter($cvProfile, $offer, $paragraphs);
         }
         
         // Convertir en PDF
@@ -1690,17 +1637,14 @@ private function buildCoverLetterPrompt(CvProfile $cvProfile, Offre $offer): str
         
         INSTRUCTIONS SPÉCIFIQUES POUR LA LETTRE:
         1. Format: Lettre formelle professionnelle en français
-        2. Structure: 
-        - En-tête avec coordonnées du candidat
-        - Date et coordonnées de l'entreprise
-        - Objet clair mentionnant le poste
+        2. Structure (corps de la lettre seulement, sans en-tête, sans date,
+        sans objet et sans signature : ils sont ajoutés par le système) :
         - Salutation formelle
         - Paragraphe d'introduction exprimant l'intérêt pour le poste et l'entreprise
         - Paragraphe sur les compétences et expériences pertinentes
         - Paragraphe sur l'adéquation avec l'entreprise et sa mission
         - Paragraphe de conclusion avec appel à l'entretien
         - Formule de politesse standard
-        - Signature
         3. Style: Ton professionnel, convaincant et enthousiaste
         4. Personnalisation: Mentionner spécifiquement le poste ($poste) et l'entreprise ($entrepriseNom)
         5. Intégration: Faire référence à des éléments spécifiques de la description de l'entreprise et du poste
@@ -1709,20 +1653,100 @@ private function buildCoverLetterPrompt(CvProfile $cvProfile, Offre $offer): str
 
         IMPORTANT: Utiliser les informations sur l'entreprise ($entrepriseNom) et sa description ($entrepriseDescription) pour montrer une réelle compréhension et intérêt pour l'entreprise.
 
-        Génère uniquement le contenu HTML de la lettre avec un style professionnel, sans commentaires ni ```html. Le HTML doit être complet et prêt pour conversion en PDF.";
+        Génère uniquement le texte brut des paragraphes de la lettre, séparés par une ligne vide, sans aucun HTML, sans markdown, sans lien et sans commentaire.";
 
             return $prompt;
 }
 
 /**
+ * D1 (vérification 14 points) : réduit la sortie du modèle à des
+ * paragraphes de texte brut bornés. Script/style/head retirés avec
+ * leur contenu, balises restantes supprimées (les href disparaissent
+ * donc avec les <a>), entités décodées puis ré-échappées au rendu.
+ */
+private function extractCoverLetterParagraphs(string $text): array
+{
+    $text = preg_replace('/```[a-z]*\s*/i', '', $text) ?? '';
+    $text = preg_replace('#<(script|style|head)\b[^>]*>.*?</\1>#is', '', $text) ?? '';
+    $text = preg_replace('#</(p|div|li|h[1-6]|tr)>#i', "\n\n", $text) ?? '';
+    $text = preg_replace('#<br\s*/?>#i', "\n", $text) ?? '';
+    $text = strip_tags($text);
+    $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = str_replace(["\r\n", "\r"], "\n", $text);
+
+    $paragraphs = [];
+    $total = 0;
+    foreach (preg_split('/\n\s*\n/', $text) ?: [] as $chunk) {
+        $chunk = trim(preg_replace('/[ \t]+/', ' ', $chunk) ?? '');
+        if ($chunk === '') {
+            continue;
+        }
+        $chunk = mb_substr($chunk, 0, 1500);
+        $paragraphs[] = $chunk;
+        $total += mb_strlen($chunk);
+        if (count($paragraphs) >= 8 || $total >= 6000) {
+            break;
+        }
+    }
+
+    return $paragraphs;
+}
+
+/**
  * Génère une lettre de motivation basique (fallback)
  */
- private function generateBasicCoverLetter(CvProfile $cvProfile, Offre $offer): string
+ private function generateBasicCoverLetter(CvProfile $cvProfile, Offre $offer, ?array $paragraphs = null): string
 {
     $date = Carbon::now()->format('d/m/Y');
-    $nomComplet = $cvProfile->prenom . ' ' . $cvProfile->nom;
-    $entrepriseNom = $offer->entreprise->company_name ?? 'Madame, Monsieur';
-    $poste = $offer->poste ?? $offer->titre;
+    // D2 (vérification 14 points) : chaque champ interpolé est échappé —
+    // un nom d'entreprise/candidat contenant du HTML ne devient jamais
+    // un lien cliquable dans le PDF lu par l'autre partie. Même
+    // template fixe pour la lettre IA (D1) : seuls les paragraphes de
+    // texte brut du modèle y entrent, échappés eux aussi.
+    // Balises retirées puis échappement : un nom ne contient pas de
+    // HTML, on affiche « Banque », pas le markup littéral.
+    $plain = static fn ($value): string => e(trim(strip_tags((string) ($value ?? ''))));
+    $nomComplet = $plain(trim(($cvProfile->prenom ?? '') . ' ' . ($cvProfile->nom ?? '')));
+    $entrepriseNom = $plain($offer->entreprise->company_name ?? 'Madame, Monsieur');
+    $poste = $plain($offer->poste ?? $offer->titre);
+    $adresse = $plain($cvProfile->adresse ?? '');
+    $villeCodePostal = $plain(trim(($cvProfile->ville ?? '') . ' ' . ($cvProfile->code_postal ?? '')));
+    $telephone = $plain($cvProfile->telephone ?? '');
+    $email = $plain($cvProfile->email ?? '');
+
+    if ($paragraphs !== null && $paragraphs !== []) {
+        $bodyHtml = '';
+        foreach ($paragraphs as $paragraph) {
+            $bodyHtml .= '<div class="paragraph">' . nl2br(e($paragraph)) . '</div>' . "\n";
+        }
+    } else {
+        $description = $plain($offer->description ?? 'Mon profil correspond aux compétences recherchées pour ce poste.');
+        $bodyHtml = <<<BODY
+                    <div class="paragraph">
+                        Madame, Monsieur,
+                    </div>
+
+                    <div class="paragraph">
+                        Je me permets de vous adresser ma candidature pour le poste de {$poste} que vous proposez au sein de votre entreprise {$entrepriseNom}.
+                    </div>
+
+                      <div class="paragraph">
+                        {$description}
+                      </div>
+
+                    <div class="paragraph">
+                        Fort de mes expériences professionnelles et de mes formations, je suis convaincu de pouvoir apporter une réelle valeur ajoutée à votre équipe.
+                    </div>
+
+                    <div class="paragraph">
+                        Je serais ravi de pouvoir vous exposer plus en détail mes motivations et compétences lors d'un entretien.
+                    </div>
+
+                    <div class="paragraph">
+                        Dans l'attente de votre réponse, je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.
+                    </div>
+        BODY;
+    }
     
     // HTML minimaliste pour la lettre de motivation
     $html = <<<HTML
@@ -1794,10 +1818,10 @@ private function buildCoverLetterPrompt(CvProfile $cvProfile, Offre $offer): str
                     <div class="sender-info">
                         <strong>{$nomComplet}</strong><br>
                         <div class="contact-info">
-                            {$cvProfile->adresse}<br>
-                            {$cvProfile->ville} {$cvProfile->code_postal}<br>
-                            Téléphone: {$cvProfile->telephone}<br>
-                            Email: {$cvProfile->email}
+                            {$adresse}<br>
+                            {$villeCodePostal}<br>
+                            Téléphone: {$telephone}<br>
+                            Email: {$email}
                         </div>
                     </div>
                     <div class="date">
@@ -1815,29 +1839,7 @@ private function buildCoverLetterPrompt(CvProfile $cvProfile, Offre $offer): str
                 </div>
                 
                 <div class="content">
-                    <div class="paragraph">
-                        Madame, Monsieur,
-                    </div>
-                    
-                    <div class="paragraph">
-                        Je me permets de vous adresser ma candidature pour le poste de {$poste} que vous proposez au sein de votre entreprise {$entrepriseNom}.
-                    </div>
-                    
-                      <div class="paragraph">
-                        ' . ($offer->description ?? 'Mon profil correspond aux compétences recherchées pour ce poste.') . '
-                      </div>
-                    
-                    <div class="paragraph">
-                        Fort de mes expériences professionnelles et de mes formations, je suis convaincu de pouvoir apporter une réelle valeur ajoutée à votre équipe.
-                    </div>
-                    
-                    <div class="paragraph">
-                        Je serais ravi de pouvoir vous exposer plus en détail mes motivations et compétences lors d'un entretien.
-                    </div>
-                    
-                    <div class="paragraph">
-                        Dans l'attente de votre réponse, je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.
-                    </div>
+                    {$bodyHtml}
                 </div>
                 
                 <div class="signature">
